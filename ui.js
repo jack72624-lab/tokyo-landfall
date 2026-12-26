@@ -62,11 +62,11 @@ const UI = (() => {
   async function rollDice(go, s) {
     Sound.play('dice', { duck: .8 });
     await Promise.all(go.map(async (k, n) => {
-      const d = dice[k], f = s.dice[k].face, end = TURN[FACES.indexOf(f)]; d.e.setAttribute('aria-pressed', false); d.e.classList.remove('none', 'dim'); const spin = [end[0] - 720 - 360 * (n % 2), end[1] + 540 + 360 * ((n + 1) % 2) - 180]; d.r = [...end]; d.c.style.transform = turn3(end);
+      const d = dice[k], f = s.dice[k].face, end = TURN[FACES.indexOf(f)]; d.e.setAttribute('aria-pressed', false); d.e.classList.remove('none', 'dim'); const spin = [end[0] - 720 - 360 * (n % 2), end[1] + 540 + 360 * ((n + 1) % 2) - 180]; d.r = [...end]; d.c.style.transform = turn3(end); d.e.setAttribute('aria-label', FACE_NAME[f]);
       if (calm.matches) return wait(200);
       const ms = (880 + n * 55) / speed, x = (n - 2.5) * -34 + Math.random() * 30, up = innerHeight * .2;
       d.h.animate([{ transform: `translate(${x}px,${up}px) rotateX(-13deg)`, opacity: 0 }, { transform: `translate(${x * .55}px,-${up * .62}px) rotateX(-13deg)`, opacity: 1, offset: .28, easing: 'ease-in' }, { transform: 'translate(0,0) rotateX(-13deg)', offset: .58, easing: 'ease-out' }, { transform: `translate(0,-${up * .16}px) rotateX(-13deg)`, offset: .73, easing: 'ease-in' }, { transform: 'translate(0,0) rotateX(-13deg)', offset: .88 }, { transform: 'translate(0,0) rotateX(-13deg)' }], { duration: ms });
-      await done(d.c.animate([{ transform: turn3(spin, 40) }, { transform: turn3(end, 0) }], { duration: ms * .9, easing: 'cubic-bezier(.15,.55,.35,1)' }), ms); d.e.setAttribute('aria-label', FACE_NAME[f]);
+      await done(d.c.animate([{ transform: turn3(spin, 40) }, { transform: turn3(end, 0) }], { duration: ms * .9, easing: 'cubic-bezier(.15,.55,.35,1)' }), ms);
     })); await wait(120);
   }
 
@@ -101,7 +101,7 @@ const UI = (() => {
   /* ---- 每一件事怎麼演 ---- */
   const used = (s, f) => s.dice.flatMap((d, k) => d.face === f ? [k] : []);
   const ACT = {
-    async begin(d, s) { mode('play'); say(''); showDice({ dice: s.P.map(() => 0).concat(0, 0).map(() => ({ face: null })) }); MON.forEach((_, i) => { const m = Stage.M[i]; m.alpha = 1; m.gray = 0; Stage.pose(i, 'stand'); Stage.move(i, 'home', 900); }); Stage.weather(null); drawShop(s); await wait(900); },
+    async begin(d, s) { mode('play'); say(''); showDice({ dice: s.P.map(() => 0).concat(0, 0).map(() => ({ face: null })) }); MON.forEach((_, i) => { const m = Stage.M[i]; Object.assign(m, { alpha: 1, gray: 0, lean: 0, jump: 0, flash: 0 }); Stage.pose(i, 'stand'); Stage.move(i, 'home', 900); }); Stage.weather(null); drawShop(s); await wait(900); },
     async turn({ p }, s) { showDice(s); drawShop(s); Stage.active = p; say(p === me ? '你的回合' : `${nm(p)}的回合`); await wait(p === me ? 250 : 480); },
     async stay({ p, n }) { say(p === me ? '你守住東京' : `${nm(p)}守住東京`); num(p, `+${n}`, INK.tower); Stage.flash(.4); await wait(850); },
     async wait({ p, kind }) { if (p !== me) say(`等${owner[p] || MON[p].name}${{ roll: '擲骰', keep: '選骰子', yield: '決定讓不讓', shop: '選能力' }[kind]}`); },
@@ -143,7 +143,7 @@ const UI = (() => {
 
   // 中途接上（重新連線）：直接擺成現在的樣子
   function restore(s) {
-    S = s; gen++; mode('play'); quiet(); showDice(s); drawShop(s); say(''); MON.forEach((_, i) => { const m = Stage.M[i], w = s.tokyo === i ? 'tokyo' : 'home'; Stage.where[i] = w; Object.assign(m, Stage.spot(i, w), { alpha: s.P[i].dead ? 0 : 1, gray: 0, lean: 0, jump: 0 }); m.pose = 'stand'; m.mix = 1; }); Stage.weather(s.tokyo === null ? null : MON[s.tokyo].key); Stage.active = s.turn; sync();
+    S = s; gen++; mode('play'); quiet(); showDice(s); drawShop(s); say(''); MON.forEach((_, i) => { const m = Stage.M[i], w = s.tokyo === i ? 'tokyo' : 'home'; Stage.where[i] = w; Object.assign(m, Stage.spot(i, w), { alpha: s.P[i].dead ? 0 : 1, gray: 0, lean: 0, jump: 0 }); m.want = m.pose = 'stand'; m.mix = 1; }); Stage.weather(s.tokyo === null ? null : MON[s.tokyo].key); Stage.active = s.turn; sync();
   }
   async function play(ev) { const g = gen; S = ev.s; if (['turn', 'leave', 'win'].includes(ev.a)) sync(undefined, S); await ACT[ev.a]?.(ev.d, ev.s); if (g === gen && ev.a !== 'wait') sync(undefined, ev.s); }
 

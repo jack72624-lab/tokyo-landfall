@@ -48,7 +48,7 @@ const Stage = (() => {
   }
   const picture = async url => { const im = new Image(); im.src = url; await im.decode(); return im; };
   async function load(name) {
-    if (tex[name]) return tex[name]; const im = await picture(`media/${name}.webp`), x = gl.createTexture();
+    if (tex[name]) return tex[name]; const im = await picture(`media/${name}.webp`); if (lost) { if (!lost.includes(name)) lost.push(name); throw Error('畫面被收走了'); } const x = gl.createTexture();
     gl.bindTexture(gl.TEXTURE_2D, x); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, im); gl.generateMipmap(gl.TEXTURE_2D);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
     x.w = im.naturalWidth; x.h = im.naturalHeight; return tex[name] = x;
@@ -74,7 +74,7 @@ const Stage = (() => {
   const where = M.map(() => 'home');
   function resize() {
     W = innerWidth; H = innerHeight; tall = W / H < .8; dpr = Math.min(2, devicePixelRatio || 1); cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
-    M.forEach(m => { stopTween(m); Object.assign(m, spot(m.i, where[m.i]), { lean: 0, jump: 0 }); }); need();
+    M.forEach(m => { for (const w of tweens) if (w.o === m) Object.assign(m, w.v); stopTween(m); Object.assign(m, spot(m.i, where[m.i]), { lean: 0, jump: 0 }); }); need();
   }
 
   /* ---- 動作 ---- */
@@ -85,7 +85,11 @@ const Stage = (() => {
     if (document.hidden) { stopTween(o); Object.assign(o, v); return Promise.resolve(); }   // 分頁在背景時畫面不會動，直接擺到終點，這局才走得下去
     return new Promise(done => { const a = {}; for (const k in v) a[k] = o[k]; tweens.add({ o, a, v, ms: Math.max(1, ms / speed), t: 0, ease: E[ease], each, done }); need(); });
   }
-  function pose(i, name) { const m = M[i]; if (m.pose === name) return; m.old = m.pose; m.pose = name; m.mix = 0; load(`${m.k}-${name}`).catch(() => { m.pose = 'stand'; }); to(m, { mix: 1 }, 150, 'line'); }
+  // 圖還沒載到就先維持原本的姿勢，載到才換，不然怪獸會憑空消失
+  function pose(i, name) {
+    const m = M[i], key = `${m.k}-${name}`, go = () => { if (m.want !== name || m.pose === name) return; m.old = m.pose; m.pose = name; m.mix = 0; to(m, { mix: 1 }, 150, 'line'); };
+    m.want = name; tex[key] ? go() : load(key).then(go).catch(() => { });
+  }
   function move(i, w, ms = 700) { where[i] = w; const s = spot(i, w), m = M[i]; m.front = Math.max(m.front, s.front); m.dir = s.dir; return to(m, { x: s.x, y: s.y, h: s.h, haze: s.haze, dim: s.dim }, ms).then(() => { m.front = s.front; }); }
   function weather(k) { sky.kind = k || 'none'; const c = RGB[sky.kind]; to(sky, { k: k ? .42 : 0 }, 1200); sky.c = [...c]; pool.c = [...c]; to(pool, { a: k ? .5 : .32 }, 900); }
   const shake = n => { if (!calmQ.matches) { cam.shake = Math.max(cam.shake, n); need(); } };
@@ -119,28 +123,30 @@ const Stage = (() => {
     for (const w of [...tweens]) { w.t += dt * 1000; const k = Math.min(1, w.t / w.ms), e = w.ease(k); for (const p in w.v) w.o[p] = w.a[p] + (w.v[p] - w.a[p]) * e; w.each?.(k); if (k >= 1) { tweens.delete(w); w.done(); } }
     cam.shake *= Math.exp(-dt * 7); if (cam.shake < .2) cam.shake = 0; cam.x = cam.shake * Math.sin(now * .071); cam.y = cam.shake * .7 * Math.sin(now * .093 + 1);
     if (live && sky.kind === 'raiju' && !calmQ.matches && (sky.next -= dt) < 0) { sky.next = 3.5 + Math.random() * 5; flash(.55, 520); }   // 雷獸在東京：偶爾遠遠閃一下
-    if (!hidden) { draw(); onFrame?.(); }
+    if (!hidden && !lost) { draw(); onFrame?.(); }
     if (live || tweens.size || cam.shake) requestAnimationFrame(frame); else busy = false;
   }
-  let hidden = false;
+  let hidden = false, lost = null;
   document.addEventListener('visibilitychange', () => { if (document.hidden) for (const w of [...tweens]) { Object.assign(w.o, w.v); tweens.delete(w); w.done(); } });
 
   /* ---- 台上的一擊：沒播影片時用（快轉、影片還沒載好） ---- */
   async function strike(a, list, onHit) {
-    const m = M[a], q = M[list[0]], side = q.x >= m.x ? 1 : -1, home = { x: m.x, y: m.y, h: m.h }, f = m.front; m.front = 10; m.face = side;
+    const m = M[a], q = M[list[0]], side = q.x >= m.x ? 1 : -1, f = m.front; m.front = 10; m.face = side;
     await to(m, { lean: -.05 * side, jump: 0 }, 130, 'out'); pose(a, 'atk'); await to(m, { x: q.x - side * (q.h * .42 + m.h * .1), y: q.y, h: (m.h + q.h) / 2 + q.h * .1, lean: .05 * side, jump: m.h * .06 }, 170, 'in');
-    onHit?.(); shake(9); to(m, { jump: 0 }, 60); await reel(list, side); await wait(140); pose(a, 'stand'); await to(m, { ...home, lean: 0 }, 300, 'io'); m.front = f;
+    onHit?.(); shake(9); to(m, { jump: 0 }, 60); await reel(list, side); await wait(140); pose(a, 'stand'); const { x, y, h } = spot(a, where[a]); await to(m, { x, y, h, lean: 0 }, 300, 'io'); m.front = f;   // 回去的位置現在才算：中途可能轉了手機
   }
   const wait = ms => new Promise(r => setTimeout(r, ms / speed));
   // 挨打的往後仰再站回來
   async function reel(list, side = 1) {
-    await Promise.all(list.map(async i => { const q = M[i], x = q.x; q.face = -side; pose(i, 'hurt'); q.flash = .85; to(q, { flash: 0 }, 260, 'out'); await to(q, { x: x + side * q.h * .13, lean: .07 * side }, 130, 'out'); await wait(220); await to(q, { x, lean: 0 }, 360, 'io'); pose(i, 'stand'); }));
+    await Promise.all(list.map(async i => { const q = M[i], x = q.x; q.face = -side; pose(i, 'hurt'); q.flash = .85; to(q, { flash: 0 }, 260, 'out'); await to(q, { x: x + side * q.h * .13, lean: .07 * side }, 130, 'out'); await wait(220); await to(q, { x: spot(i, where[i]).x, lean: 0 }, 360, 'io'); pose(i, 'stand'); }));
   }
 
   return {
     KEYS, RGB, M, to, pose, move, weather, shake, flash, strike, reel, spot, where, load,
-    async init(canvas) { cv = canvas; setup(); W = innerWidth; H = innerHeight; tall = W / H < .8; await Promise.all([load(tall ? 'tall' : 'wide'), ...KEYS.map(k => load(k + '-stand'))]); resize(); addEventListener('resize', () => { resize(); load(tall ? 'tall' : 'wide').then(need); }); last = performance.now(); requestAnimationFrame(frame);
-      cv.addEventListener('webglcontextlost', e => { e.preventDefault(); location.reload(); }); },
+    async init(canvas) { cv = canvas; setup(); W = innerWidth; H = innerHeight; tall = W / H < .8; await Promise.all([load(tall ? 'tall' : 'wide'), ...KEYS.map(k => load(k + '-stand'))]); resize(); addEventListener('resize', () => { resize(); load(tall ? 'tall' : 'wide').then(need).catch(() => { }); }); last = performance.now(); requestAnimationFrame(frame);
+      // 顯示卡把畫面收走時（手機切出去、記憶體不夠），規則照跑，還回來再把圖重新放上去
+      cv.addEventListener('webglcontextlost', e => { e.preventDefault(); lost = Object.keys(tex); lost.forEach(k => delete tex[k]); });
+      cv.addEventListener('webglcontextrestored', async () => { const names = lost; lost = null; setup(); await Promise.all(names.map(k => load(k).catch(() => { }))); need(); }); },
     rest() { for (const k of KEYS) for (const p of ['atk', 'hurt']) load(`${k}-${p}`).catch(() => { }); },
     set speed(v) { speed = v; }, get tall() { return tall; }, set live(v) { live = v; if (v) need(); }, get live() { return live; }, set active(i) { active = i; need(); }, set hidden(v) { hidden = v; }, set onFrame(f) { onFrame = f; },
     box(i) { const m = M[i], d = META[m.k + '-stand'], s = m.h / d[1]; return { x: m.x - d[0] * s * .5, y: m.y - m.h, w: d[0] * s, h: m.h, cx: m.x }; },

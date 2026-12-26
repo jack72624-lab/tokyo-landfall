@@ -153,7 +153,7 @@ const Game = (() => {
         const c = G.shop[k]; p.volt -= CARD[c].cost;
         if (CARD[c].keep) p.cards.push(c);
         const hp = p.hp; if (c === 'regrow') p.hp = Math.min(RULE.hp, p.hp + 3); if (c === 'news') p.score += 2;
-        if (!deck.length) deck.push(...shuffle([...DECK].filter(x => !G.P.some(q => has(q, x)) && !G.shop.includes(x))));
+        if (!deck.length) { const rest = [...DECK]; G.shop.forEach((y, j) => { if (j !== k && y) rest.splice(rest.indexOf(y), 1); }); deck.push(...shuffle(rest.filter(x => !G.P.some(q => has(q, x))))); }   // 另外兩格擺著的那兩張不算，其餘的重洗
         G.shop[k] = deck.shift() || null;
         await view.buy(p, c, k, p.hp - hp);
         if (over()) return;

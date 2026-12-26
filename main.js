@@ -25,12 +25,13 @@ const App = (() => {
   // 每一局有編號；離開之後舊的那局永遠等不到回音，就不會再動畫面
   function start({ human, mine, owner, emit = show, ask = (i, kind, s) => UI.ask(kind, s) }) {
     const id = ++run, live = f => async (...a) => { if (id !== run) return never; const v = await f(...a); return id === run ? v : never; };
-    shut(); UI.reset(); UI.me = mine; UI.setOwner(owner); awake();
+    shut(); UI.reset(); pace(); UI.me = mine; UI.setOwner(owner); awake();
     Game.run(view(live(emit), live(ask)), { human }).catch(e => { console.error(e); banner('這局出錯了', '回首頁', home); });
   }
   const solo = () => start({ human: auto ? [] : [me], mine: me, owner: MON.map((_, i) => i === me ? '你' : '電腦') });
   // 收掉正在演的：快速演完，才不會跟下一個畫面打架
-  async function clear() { run++; table = null; UI.cancel(); Film.skip(); UI.speed = 30; await cur; UI.reset(); UI.fast = $('#fast').getAttribute('aria-pressed') === 'true'; }
+  async function clear() { run++; table = null; UI.cancel(); Film.skip(); UI.speed = 30; await cur; UI.reset(); pace(); }
+  const pace = () => { UI.fast = !Room.role && $('#fast').getAttribute('aria-pressed') === 'true'; };   // 和朋友玩沒有快轉
 
   /* ---- 首頁 ---- */
   async function home() {
@@ -125,7 +126,9 @@ const App = (() => {
   let lock = null; async function awake() { try { if (!lock || lock.released) lock = await navigator.wakeLock?.request('screen'); } catch { } }
   document.addEventListener('visibilitychange', () => { if (document.hidden) Film.skip(); else if (playing()) awake(); });
 
-  const api = { show, start, clear, home, pick, paint, stand, films, banner, leave, store, get me() { return me; }, set me(i) { me = i; }, get table() { return table; } };
+  addEventListener('click', () => Sound.wake(), true); addEventListener('keydown', () => Sound.wake(), true);   // 按過任何東西就能出聲
+
+  const api = { show, awake, start, clear, home, pick, paint, stand, films, banner, leave, store, get me() { return me; }, set me(i) { me = i; }, get table() { return table; } };
 
   /* ---- 開場 ---- */
   setTimeout(async () => {   // 等 App 這個名字接好，net.js 才叫得到
