@@ -181,6 +181,7 @@ body:not([data-mode=play]) #hud{opacity:0;pointer-events:none;visibility:hidden}
   #clock{grid-column:1/-1;grid-row:2}
   #film{display:grid;align-items:center}
   #film video{height:auto;aspect-ratio:1/1.05}
+  #film.hit video{aspect-ratio:4/3;object-position:56% 50%}   /* 對打要兩隻都看得到，裁少一點 */
   #film p{bottom:16%}
   #end{right:var(--edge)}
   #end .row .btn{flex:1}
@@ -191,7 +192,7 @@ body:not([data-mode=play]) #hud{opacity:0;pointer-events:none;visibility:hidden}
   :root{--d:46px}
   #hud{grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:0 14px;padding-bottom:12px}
   .shop{min-height:0;padding:3px 8px 3px 2px;grid-template-columns:42px 1fr;gap:0 6px;line-height:1.2}
-  .shop span{display:none}.shop b{grid-row:1/3}
+  .shop span{white-space:nowrap}
   #table{gap:14px}#say{font-size:16px;min-height:22px}
   #act{min-width:120px;gap:6px}.btn{min-height:42px;padding:0 16px}
   .tag{width:104px}.tag b{font-size:16px}.tag .hp{margin:3px 0}

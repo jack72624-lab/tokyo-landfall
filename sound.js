@@ -52,7 +52,7 @@ const Film = (() => {
     async play(n, { cues = [], caption = '', color = '#fff', onStart } = {}) {
       if (calm.matches || document.hidden) return false;
       try { v.src = await within(get(n), 900); v.currentTime = 0; await within(v.play(), 900); } catch { v.pause(); return false; }
-      cap.textContent = caption; box.style.setProperty('--c', color); box.classList.add('on'); Stage.hidden = true; onStart?.(v.currentTime); const todo = [...cues];
+      cap.textContent = caption; box.style.setProperty('--c', color); box.classList.toggle('hit', n.startsWith('hit-')); box.classList.add('on'); Stage.hidden = true; onStart?.(v.currentTime); const todo = [...cues];
       const skipped = await new Promise(done => { end = done; v.onended = () => done(false); v.onerror = () => done(true); const wd = setTimeout(() => done(true), 6000);
         (function tick() { if (!end) return clearTimeout(wd); while (todo.length && v.currentTime >= todo[0][0]) todo.shift()[1](); requestAnimationFrame(tick); })(); });
       end = null; Stage.hidden = false; todo.forEach(c => c[2] && c[1]()); box.classList.remove('on'); v.pause(); return skipped ? 'skip' : true;
