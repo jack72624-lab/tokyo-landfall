@@ -181,7 +181,7 @@ body:not([data-mode=play]) #hud{opacity:0;pointer-events:none;visibility:hidden}
   #clock{grid-column:1/-1;grid-row:2}
   #film{display:grid;align-items:center}
   #film video{height:auto;aspect-ratio:1/1.05}
-  #film.hit video{aspect-ratio:4/3;object-position:56% 50%}   /* 對打要兩隻都看得到，裁少一點 */
+  #film.hit video{aspect-ratio:3/2;object-position:35% 50%}   /* 對打要兩隻都看得到，裁少一點 */
   #film p{bottom:16%}
   #end{right:var(--edge)}
   #end .row .btn{flex:1}
