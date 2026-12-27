@@ -196,7 +196,7 @@ export async function makeTable(cv, { MON, CARD, load = () => { } }) {
     const a = seat[i].st, p0 = a.position.clone(), c = list.reduce((s, q) => s.add(seat[q].st.position), V(0, 0, 0)).divideScalar(list.length), one = list.length === 1
     const hitAt = one ? c.clone().lerp(p0, Math.min(.5, 1.7 / Math.max(1, c.distanceTo(p0)))) : p0.clone()
     if (!calm) { await go(170, k => { a.position.copy(p0).lerp(hitAt, -.08 * ease(k)); a.rotation.z = (hitAt.x > p0.x ? 1 : -1) * .16 * ease(k) }); const b = a.position.clone(), z = a.rotation.z; sound('whoosh', { gain: .5 }); await go(one ? 210 : 260, k => { a.position.lerpVectors(b, hitAt, k * k); a.position.y = mix(b.y, hitAt.y, k) + (one ? .9 : 2.6) * 4 * k * (1 - k); a.rotation.z = mix(z, -z * 1.6, k) }) }
-    sound('hit', { gain: 1 }); navigator.vibrate?.(25); jolt(hitAt, one ? .45 : .8, a); onHit?.()
+    sound('hit', { gain: 1 }); sound('claw'); navigator.vibrate?.(25); jolt(hitAt, one ? .45 : .8, a); onHit?.()
     list.forEach((q, n) => { const m = seat[q].st.userData.card, r0 = m.rotation.x; if (!calm) go(560, k => { m.rotation.x = r0 - Math.sin(k * Math.PI * 3) * .42 * (1 - k); m.rotation.z = Math.sin(k * Math.PI * 4 + n) * .16 * (1 - k) }) })
     if (!calm) { await wait(120); const b = a.position.clone(), z = a.rotation.z; await go(300, k => { a.position.lerpVectors(b, p0, inout(k)); a.position.y += Math.sin(k * Math.PI) * .5; a.rotation.z = z * (1 - k) }) } a.position.copy(p0); a.rotation.z = 0; await wait(150)
   }
