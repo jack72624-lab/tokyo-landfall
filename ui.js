@@ -40,10 +40,10 @@ export function makeUI(T) {
   let reply = null, asking = '', keep = [], clock = null
   const buy = [0, 1, 2].map(k => { const e = Object.assign(document.createElement('button'), { className: 'btn buy', type: 'button' }); e.onclick = () => answer(k); $('#buy').append(e); return e })
   const btn = (id, on, html = '', off = false) => { const e = $(id); e.classList.toggle('on', !!on); if (html) e.innerHTML = html; e.disabled = off }
-  function quiet() { asking = ''; ['#main', '#skip', '#sweep'].forEach(b => btn(b, false)); buy.forEach(b => b.classList.remove('on')); T.light(''); T.hover(-1); clock?.cancel(); clock = null; $('#clock').classList.remove('on') }
+  function quiet() { asking = ''; readDice(); ['#main', '#skip', '#sweep'].forEach(b => btn(b, false)); buy.forEach(b => b.classList.remove('on')); T.light(''); T.hover(-1); clock?.cancel(); clock = null; $('#clock').classList.remove('on') }
   function answer(v) { if (!reply) return; const r = reply, was = asking; reply = null; quiet(); if (peek) drop(); else if (was === 'shop' && v === -1) T.closeUp(); r(v) }
   function flip(k) { if (asking !== 'keep' || k >= keep.length) return; keep[k] = !keep[k]; T.keepDice(keep); paintKeep() }
-  function paintKeep() { const all = keep.every(Boolean); btn('#main', true, all ? '全部留著' : `再丟一次<small>剩 ${S.left} 次</small>`, all) }
+  function paintKeep() { readDice(); const all = keep.every(Boolean); btn('#main', true, all ? '全部留著' : `再丟一次<small>剩 ${S.left} 次</small>`, all) }
   // 三張能力卡舉到眼前，每張下面一顆「買」；點旁邊放回桌上，再按「看卡片」舉起來
   function openShop() {
     peek = false; const list = S.shop.map((c, k) => ({ c, k, m: T.shop[k] })).filter(x => x.c && x.m), p = S.P[me], up = T.raise(list.map(x => x.m), 58), g = T.up.g; T.up.list = list
@@ -53,7 +53,7 @@ export function makeUI(T) {
   function lowerShop() { buy.forEach(b => b.classList.remove('on')); btn('#sweep', false); btn('#main', true, '看卡片'); return T.closeUp() }
   // kind：roll 丟骰／keep 留骰／yield 離開東京／enter 進東京／shop 買卡。limit：幾秒內要回（有朋友在時才給）
   function ask(kind, s, limit) {
-    S = s; if (T.up) T.closeUp(); peek = false; quiet(); asking = kind; const p = s.P[me]
+    S = s; readTable(s); if (T.up) T.closeUp(); peek = false; quiet(); asking = kind; const p = s.P[me]
     if (kind === 'roll') { say('輪到你'); btn('#main', true, '丟骰子') }
     else if (kind === 'keep') { keep = s.dice.map(d => d.keep); say('點骰子留下來'); paintKeep(); btn('#skip', true, '就這樣') }
     else if (kind === 'yield') { say(`你剩 ${p.hp} 血，要離開東京嗎？`); btn('#main', true, '離開'); btn('#skip', true, '留下') }
@@ -65,6 +65,11 @@ export function makeUI(T) {
   $('#main').onclick = () => ({ roll: () => answer(true), enter: () => answer(true), yield: () => answer(true), keep: () => answer({ go: true, keep: [...keep] }), shop: openShop })[asking]?.()
   $('#skip').onclick = () => ({ keep: () => answer({ go: false, keep: [...keep] }), yield: () => answer(false), shop: () => answer(-1) })[asking]?.()
   $('#sweep').onclick = () => asking === 'shop' && answer(3)
+
+  /* ---- 桌面是畫出來的，報讀軟體看不到：骰子和每隻的狀態另外放一份看不見的文字和按鈕 ---- */
+  const dieBtn = [...Array(7)].map((_, k) => { const e = Object.assign(document.createElement('button'), { type: 'button', hidden: true }); e.onclick = () => flip(k); e.onfocus = () => T.hover(k); e.onblur = () => T.hover(-1); $('#srdice').append(e); return e })
+  const readDice = () => dieBtn.forEach((e, k) => { e.hidden = asking !== 'keep' || k >= keep.length; if (!e.hidden) { e.textContent = `第 ${k + 1} 顆，${SAY[S.dice[k].face]}`; e.setAttribute('aria-pressed', !!keep[k]) } })
+  const readTable = s => { $('#srtable').replaceChildren(...s.P.map((p, i) => { const e = document.createElement('li'); e.textContent = `${i === me ? '你，' : ''}${name(i)}，` + (p.dead ? '倒下了' : `${p.score} 分，${p.hp} 血，${p.volt} 能量${s.tokyo === i ? '，在東京' : s.bay === i ? '，在東京灣' : ''}`) + p.cards.map(c => `，${CARD[c].name}：${CARD[c].text}`).join(''); return e })) }
 
   /* ---- 手指點桌子 ---- */
   function lookAt(cards, title) { if (!cards.length) return; peek = true; flash(''); write(title); T.raise(cards) }
@@ -129,7 +134,7 @@ export function makeUI(T) {
   const seats = s => ({ mode: 'play', me, state: { ...s, P: s.P.map((p, i) => ({ ...p, name: who[i] || '' })) } })
   // 上下留多少給字和按鈕：量真的高度
   function fit() { const h = body.dataset.mode === 'home', top = h ? $('#title').getBoundingClientRect().bottom + 6 : (T.portrait || innerWidth / innerHeight < .95 ? line : $('#bar')).getBoundingClientRect().bottom + 6, b = h ? innerHeight - $('#lobby').getBoundingClientRect().top + (innerWidth < innerHeight ? 46 : 30) : innerHeight - $('#act').getBoundingClientRect().top + 8; T.room = { top: Math.min(top, innerHeight * .3), bottom: Math.min(b, innerHeight * .42) } }
-  async function cover(f) { const c = $('#stage'); c.style.opacity = 0; await new Promise(r => setTimeout(r, speed > 5 ? 0 : 200)); f(); c.style.opacity = '' }
+  async function cover(f) { const c = $('#stage'); c.style.opacity = 0; await new Promise(r => setTimeout(r, speed > 5 ? 0 : 200)); try { f() } finally { c.style.opacity = '' } }
   const table = s => cover(() => { mode('play'); say(''); fit(); T.build(seats(s)); setSeats(who, state) })
   async function restore(s) { S = s; gen++; quiet(); await table(s) }   // 中途接上：直接擺成現在的樣子
   // 視窗變大變小：同一種擺法只調鏡頭，直的橫的互換就整張重擺
@@ -139,7 +144,7 @@ export function makeUI(T) {
     if (shop) openShop(); T.draw()
   }
   async function play(ev) {
-    const g = gen; S = ev.s; if (peek && ['buy', 'sweep', 'die', 'win', 'begin'].includes(ev.a)) await drop()
+    const g = gen; S = ev.s; if (ev.a !== 'wait') readTable(S); if (peek && ['buy', 'sweep', 'die', 'win', 'begin'].includes(ev.a)) await drop()
     await ACT[ev.a]?.(ev.d, ev.s); if (g === gen && !['wait', 'win'].includes(ev.a) && body.dataset.mode === 'play') T.sync(['turn', 'roll', 'keep'].includes(ev.a) ? ev.s : { ...ev.s, dice: null }, ev.a !== 'turn')   // 規則先扣完血才演，所以站哪裡、倒了沒，要等輪到下一位才對帳
   }
 

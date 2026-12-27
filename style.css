@@ -137,3 +137,6 @@ body:not([data-mode=play]) #act{visibility:hidden}
   #end{padding:12px 18px 16px}#end h2{font-size:24px}#end p{margin:2px 0 10px}
 }
 @media(prefers-reduced-motion:reduce){*,::before,::after{animation-duration:.01ms!important;transition-duration:.01ms!important}.btn[aria-busy=true]::after{animation-duration:1.6s!important}}
+
+/* 只給報讀軟體的文字和按鈕：畫面上看不到 */
+.sr{position:fixed;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}

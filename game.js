@@ -24,7 +24,7 @@ const Game = (() => {
   // keep：買了一直有效；沒有 keep 的買了馬上用掉。順序就是卡圖的順序
   const CARD = {
     claw: { name: '鐵橋利爪', cost: 5, text: '打人時多打 1 點', keep: true },
-    armor: { name: '玄武岩甲', cost: 6, text: '每次挨打少扣 1 血', keep: true },
+    armor: { name: '玄武岩甲', cost: 6, text: '被爪子打，少扣 1 血', keep: true },
     spike: { name: '背鰭帶刺', cost: 4, text: '誰打到你，誰扣 1 血', keep: true },
     luck: { name: '手氣正旺', cost: 5, text: '每回合多丟一次', keep: true },
     die7: { name: '第七顆骰', cost: 6, text: '多一顆骰子', keep: true },

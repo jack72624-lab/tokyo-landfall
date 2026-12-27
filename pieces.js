@@ -9,7 +9,10 @@ export const setAniso = n => { aniso = n }
 const canvas = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return [c, c.getContext('2d')] }
 export const tex = c => { const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = aniso; return t }
 export const img = src => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(new Error('讀不到 ' + src)); i.src = src })
-const rr = (g, x, y, w, h, r) => { g.beginPath(); g.roundRect(x, y, w, h, r) }
+// 舊手機（iOS 15 以前）沒有 roundRect，自己畫圓角
+const rr = (g, x, y, w, h, r) => { g.beginPath(); if (g.roundRect) return g.roundRect(x, y, w, h, r); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath() }
+// 整場共用、換桌子時不能丟的東西
+export const share = o => { o.userData.shared = true; return o }
 const cover = (g, im, x, y, w, h, fx = .5, fy = .5) => { const s = Math.max(w / im.width, h / im.height), sw = w / s, sh = h / s; g.drawImage(im, (im.width - sw) * fx, (im.height - sh) * fy, sw, sh, x, y, w, h) }
 
 // 圖示一律畫在 100×100 的格子裡
@@ -74,7 +77,7 @@ function dieFace(k, pale) {
   if (pale) g.globalAlpha = .26; g.fillStyle = INK
   if (k === 'energy') draw(g, 'bolt', 128, 128, 158, INK); else if (k === 'claw' || k === 'heart') draw(g, k, 128, k === 'heart' ? 134 : 128, 150, INK)
   else { g.font = `900 176px ${TXT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText({ 1: '一', 2: '二', 3: '三' }[k], 128, 134) }
-  return new T.MeshPhysicalMaterial({ map: tex(c), roughness: .5, clearcoat: .2, clearcoatRoughness: .5 })
+  return share(new T.MeshPhysicalMaterial({ map: tex(c), roughness: .5, clearcoat: .2, clearcoatRoughness: .5 }))
 }
 // 停下來之後只有朝上那面是深的，旁邊幾面變淡，一眼看得出丟到什麼；滾的時候六面都深
 export const dieSkin = up => { dieMats ??= [false, true].map(p => FACES.map(f => dieFace(f, p))); return FACES.map((f, i) => dieMats[up && f !== up ? 1 : 0][i]) }
@@ -97,7 +100,7 @@ export function token(k, size = .62) {
     else { s = new T.Shape(); s.moveTo(0, -.42); s.bezierCurveTo(-.62, -.02, -.52, .46, -.22, .43); s.bezierCurveTo(-.09, .42, 0, .32, 0, .24); s.bezierCurveTo(0, .32, .09, .42, .22, .43); s.bezierCurveTo(.52, .46, .62, -.02, 0, -.42) }
     const g = new T.ExtrudeGeometry(s, { depth: .16, bevelSize: .03, bevelThickness: .03, bevelSegments: 2, curveSegments: 10 }); g.translate(0, 0, .03); g.rotateX(-Math.PI / 2)
     const c = { bolt: ['#1fa673', '#0b5a3f'], star: ['#eab23a', '#5a3c06'], heart: ['#cf4530', '#4e120a'] }[k]
-    return [g, new T.MeshPhysicalMaterial({ color: c[0], emissive: c[1], emissiveIntensity: .55, roughness: .16, clearcoat: 1, clearcoatRoughness: .08 })]
+    return [share(g), share(new T.MeshPhysicalMaterial({ color: c[0], emissive: c[1], emissiveIntensity: .55, roughness: .16, clearcoat: 1, clearcoatRoughness: .08 }))]
   })()
   const m = new T.Mesh(o[0], o[1]); m.scale.setScalar(size); m.castShadow = m.receiveShadow = true; return m
 }
@@ -131,10 +134,10 @@ export function cardBack() {
   const [c, g] = canvas(CW, CH); g.fillStyle = PAPER; g.fillRect(0, 0, CW, CH); g.save(); rr(g, 26, 26, CW - 52, CH - 52, 26); g.clip(); g.fillStyle = '#27406b'; g.fillRect(0, 0, CW, CH)
   for (let r = 0; r < 34; r++) for (let x = -60 + r % 2 * 66; x < CW + 80; x += 132) for (let q = 5; q > 0; q--) { g.beginPath(); g.arc(x, r * 33, q * 13, Math.PI, 0); g.fillStyle = q % 2 ? '#27406b' : '#dccfae'; g.fill() }   // 青海波：下排蓋住上排
   g.beginPath(); g.arc(CW / 2, CH / 2, 178, 0, 7); g.fillStyle = PAPER; g.fill(); g.beginPath(); g.arc(CW / 2, CH / 2, 160, 0, 7); g.fillStyle = RED; g.fill(); draw(g, 'bolt', CW / 2, CH / 2, 200, PAPER); g.restore()
-  return backTex = tex(c)
+  return backTex = share(tex(c))
 }
 export function card(map) {
-  const m = board(2.1, 2.99, .035, .12, map, '#efe6d2', .5), b = new T.Mesh(backGeo ??= new T.PlaneGeometry(2.06, 2.95).rotateX(Math.PI / 2), backMat ??= new T.MeshStandardMaterial({ map: cardBack(), roughness: .6 }))
+  const m = board(2.1, 2.99, .035, .12, map, '#efe6d2', .5), b = new T.Mesh(backGeo ??= share(new T.PlaneGeometry(2.06, 2.95).rotateX(Math.PI / 2)), backMat ??= share(new T.MeshStandardMaterial({ map: cardBack(), roughness: .6 })))
   b.position.y = -.004; m.add(b); return m
 }
 let backGeo, backMat

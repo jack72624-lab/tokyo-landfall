@@ -80,7 +80,7 @@ addEventListener('pointerdown', e => { if (open && !open.tip.contains(e.target) 
 const line = (f, t) => `<li><span>${f.map(x => `<i>${x}</i>`).join('')}</span><span>${t}</span></li>`
 $('#rule').innerHTML = `<h3>怎麼贏</h3><ul><li>先拿到 ${RULE.goal} 分，或活到最後一隻</li><li>每隻 ${RULE.hp} 滴血，扣完就出局</li></ul>
   <h3>六顆骰子，最多丟三次，要的先留著</h3><ul class="f">${line(['一', '二', '三'], '三個一樣，拿那個數字的分，每多一個加 1 分')}${line([svg('claw')], '在東京，打外面全部<br>在外面，只打東京裡的')}${line([svg('heart')], '補 1 血，在東京不能補')}${line([svg('bolt')], '拿 1 能量，用來買卡片')}</ul>
-  <h3>東京</h3><ul><li>空著的話，你那回合就跳進去，得 ${RULE.enter} 分</li><li>下次輪到你還在，再得 ${RULE.stay} 分</li><li>在東京被打，可以離開，換打你的那隻進來</li><li>${RULE.bay} 隻以上會多開東京灣，跟東京一樣</li></ul>
+  <h3>東京</h3><ul><li>空著的話，你那回合就跳進去，得 ${RULE.enter} 分</li><li>下次輪到你還在，再得 ${RULE.stay} 分</li><li>在東京被打，可以離開，換打你的那隻進來</li><li>${RULE.bay} 隻以上會多開東京灣，跟東京一樣；剩 ${RULE.bay - 1} 隻就關</li></ul>
   <h3>卡片</h3><ul><li>三張攤開，能量夠就能買</li><li>花 ${RULE.sweep} 能量，換三張新的</li><li>整回合沒買，拿 ${RULE.idle} 能量</li><li>點桌上任何一張都能放大看，點板子看他買了哪些</li></ul>
   <h3 class="key">鍵盤</h3><ul class="key"><li><kbd>1</kbd>到<kbd>7</kbd>留骰子、買卡片</li><li><kbd>空白鍵</kbd>丟骰子</li><li><kbd>Enter</kbd>就這樣</li></ul>`
 bubble($('#info'), $('#rule')); bubble($('#snd'), $('#audio'))

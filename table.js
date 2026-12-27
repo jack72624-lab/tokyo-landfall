@@ -25,8 +25,8 @@ export async function makeTable(cv, { MON, CARD, load = () => { } }) {
   Object.assign(sun.shadow.camera, { left: -21, right: 21, top: 21, bottom: -21, near: 2, far: 60 }); scene.add(sun)
   const wt = P.tex(wood); wt.wrapS = wt.wrapT = 1002 /* 鏡射重複，接縫才看不出來 */; wt.repeat.set(1.25, 1.6)
   const desk = new T.Mesh(new T.PlaneGeometry(100, 72), new T.MeshPhysicalMaterial({ map: wt, color: '#e9e6e6', roughness: .56, clearcoat: .12, clearcoatRoughness: .5 })); desk.rotation.x = -Math.PI / 2; desk.position.z = -6; desk.receiveShadow = true; scene.add(desk)
-  const mapTex = P.tex(map), faces = {}
-  const faceTex = k => faces[k] ??= P.cardFace({ ...CARD[k], color: COL[keys.indexOf(k) % 8] }, crop(sheets[keys.indexOf(k) / 8 | 0], keys.indexOf(k) % 8))
+  const mapTex = P.share(P.tex(map)), faces = {}
+  const faceTex = k => faces[k] ??= P.share(P.cardFace({ ...CARD[k], color: COL[keys.indexOf(k) % 8] }, crop(sheets[keys.indexOf(k) / 8 | 0], keys.indexOf(k) % 8)))
   const newCard = k => { const m = P.card(faceTex(k)); m.userData.card = k; return m }
 
   /* ================= 動 ================= */
@@ -47,9 +47,11 @@ export async function makeTable(cv, { MON, CARD, load = () => { } }) {
   const sound = (k, o) => Sound.play(k, o)
 
   // 搬一樣東西：位置、轉向、大小一起；arc 是中間拱多高
+  // 同一樣東西又被叫去別處，前一個動作就作廢，不然兩個會搶著擺
+  const grab = m => m.userData.mv = (m.userData.mv || 0) + 1
   function move(m, { p, q, s }, ms = 420, arc = 0, e = inout) {
-    const p0 = m.position.clone(), q0 = m.quaternion.clone(), s0 = m.scale.x
-    return go(ms, k => { const t = e(k); if (p) { m.position.lerpVectors(p0, p, t); m.position.y += arc * 4 * k * (1 - k) } if (q) m.quaternion.slerpQuaternions(q0, q, t); if (s) m.scale.setScalar(mix(s0, s, t)) })
+    const id = grab(m), p0 = m.position.clone(), q0 = m.quaternion.clone(), s0 = m.scale.x
+    return go(ms, k => { if (m.userData.mv !== id) return; const t = e(k); if (p) { m.position.lerpVectors(p0, p, t); m.position.y += arc * 4 * k * (1 - k) } if (q) m.quaternion.slerpQuaternions(q0, q, t); if (s) m.scale.setScalar(mix(s0, s, t)) })
   }
   const yaw = a => new T.Quaternion().setFromAxisAngle(UP, a)
 
@@ -81,10 +83,16 @@ export async function makeTable(cv, { MON, CARD, load = () => { } }) {
   const pos = i => me < 0 ? i : (i - me + seat.length) % seat.length
   const cardRest = (i, k, all) => { const s = L.seats[pos(i)], [x, z, w] = s.mat, [a, b, c, y = .02] = s.cards, gap = Math.min(2.1 * c + .08, (w * .62) / Math.max(1, all - 1)); return { p: V(x + a + (portrait ? 0 : 0) + k * gap, y + k * .012, z + b), q: yaw(0), s: c } }
 
+  // 卡片在桌上該躺哪：舉起來之後照這個放回去（不能記舉起來那一刻的位置，那時可能還在半空中）
+  const rest = (c, r) => { c.userData.rest = r; return r }, lie = c => { const r = c.userData.rest; grab(c); c.position.copy(r.p); c.quaternion.copy(r.q); c.scale.setScalar(r.s) }
+  // 收走就把顯示卡記憶體還回去；大家共用的（卡面、骰子、能量）留著
+  const free = o => o.traverse(m => { if (!m.isMesh) return; if (!m.geometry.userData.shared) m.geometry.dispose(); for (const a of [m.material].flat()) if (!a.userData.shared) { if (a.map && !a.map.userData.shared) a.map.dispose(); a.dispose() } })
+  const toss = m => { m.removeFromParent(); free(m) }
+
   /* 把整張桌子重新擺一次。players：[{mon, name, …狀態}]；mode 'home' 是還在挑怪獸 */
   function build(o) {
-    if (G) { closeUp(true); scene.remove(G); G.traverse(m => { if (m.isMesh && m.userData.own) m.geometry.dispose() }) }
-    running.forEach(a => { a.f(1); a.ok() }); running.clear(); loops.clear(); up = null; glow = null
+    const old = G; if (old) closeUp(true)
+    running.forEach(a => { a.f(1); a.ok() }); running.clear(); if (old) toss(old); loops.clear(); up = null; glow = null
     G = new T.Group(); scene.add(G); mode = o.mode; me = o.me ?? 0; portrait = cv.clientWidth / cv.clientHeight < .95; api.portrait = portrait
     const st = o.state, n = o.mode === 'home' ? 6 : st.P.length; seat = []; L = layout(n, portrait)
     const [mx, mz, ms] = L.map; put(P.board(ms, ms, .16, .14, mapTex, '#b99c6c', .6), mx, mz).userData.hot = 'map'
@@ -121,17 +129,17 @@ export async function makeTable(cv, { MON, CARD, load = () => { } }) {
       t.d.star(p.score); t.d.heart(p.hp); t.d.volt(p.volt); bolts(i, p.volt)
       if (!soft && t.at !== at) { t.at = at; t.st.position.copy(standAt(i, at)); t.st.scale.setScalar(at === 'home' ? t.hs : onMap()) }
       if (!soft && p.dead !== !!t.dead) { t.dead = p.dead; fade(t, p.dead ? 1 : 0); if (p.dead) lay(t, 1) }
-      if (t.cards.map(c => c.userData.card).join() !== p.cards.join()) { t.cards.forEach(c => G.remove(c)); t.cards = p.cards.map(k => { const c = newCard(k); hot(c, 'seat', i); G.add(c); return c }); tidy(i) }
+      if (t.cards.map(c => c.userData.card).join() !== p.cards.join()) { t.cards.forEach(toss); t.cards = p.cards.map(k => { const c = newCard(k); hot(c, 'seat', i); G.add(c); return c }); tidy(i) }
     })
     if (!soft && api.coins.bay) api.coins.bay.visible = s.P.filter(p => !p.dead).length > 4
-    s.shop.forEach((k, j) => { if ((shop[j]?.userData.card ?? null) !== k) { if (shop[j]) G.remove(shop[j]); shop[j] = k ? setShop(newCard(k), j) : null } })
+    s.shop.forEach((k, j) => { if ((shop[j]?.userData.card ?? null) !== k) { if (shop[j]) toss(shop[j]); shop[j] = k ? setShop(newCard(k), j) : null } })
     if (s.dice) { needDice(s.dice.length || 6); s.dice.forEach((d, k) => { if (d.face) dice[k].face = d.face; dice[k].keep = !!d.keep; restDie(k) }) }
     if (!soft) turnRing(s.turn, 0); draw()
   }
   const onMap = () => portrait ? .84 : 1.02
   const standAt = (i, at) => { const c = at !== 'home' && spots[at]; return c ? V(c[0], MAP_Y + .12, c[1] - .55) : seat[i].home.clone() }
-  function setShop(c, j) { const [x, z] = L.shop[j]; put(c, x, z, 0, [.02, -.015, .012][j]); c.scale.setScalar(L.cardS); hot(c, 'shop', j); return c }
-  function tidy(i, ms = 0) { const t = seat[i]; t.cards.forEach((c, k) => { const q = cardRest(i, k, t.cards.length); if (ms) move(c, q, ms); else { c.position.copy(q.p); c.quaternion.copy(q.q); c.scale.setScalar(q.s) } }) }
+  function setShop(c, j) { const [x, z] = L.shop[j]; put(c, x, z, 0, [.02, -.015, .012][j]); c.scale.setScalar(L.cardS); rest(c, { p: c.position.clone(), q: c.quaternion.clone(), s: L.cardS }); hot(c, 'shop', j); return c }
+  function tidy(i, ms = 0) { const t = seat[i]; t.cards.forEach((c, k) => { const q = rest(c, cardRest(i, k, t.cards.length)); if (up?.cards.includes(c)) return; if (ms) move(c, q, ms); else lie(c) }) }
   function bolts(i, v) { const t = seat[i], n = Math.min(v, 10); while (t.bolts.length > n) G.remove(t.bolts.pop()); while (t.bolts.length < n) { const k = t.bolts.length, m = P.token('bolt', portrait && pos(i) ? .5 : .62); m.position.copy(boltAt(i, k)); m.rotation.y = Math.sin(k * 7) * .3; G.add(m); t.bolts.push(m) } }
   function fade(t, v) { t.st.userData.card.material.forEach(m => m.color.setScalar(1).lerp(new T.Color('#77706a'), v)); t.board.material.forEach((m, j) => { if (!j) m.color.setScalar(1).lerp(new T.Color('#8b857c'), v) }) }
   function lay(t, k) { const c = t.st.userData.card; c.rotation.x = -k * 1.48; c.position.y = .06 + k * .12 }   // 倒下：往後躺平
@@ -168,7 +176,7 @@ export async function makeTable(cv, { MON, CARD, load = () => { } }) {
     G.children.forEach((m, i) => { if (m === ring || m === veil || m === skip || m.userData.up || m.userData.hot === 'map' || !m.visible) return; const far = Math.hypot(m.position.x - c.x, m.position.z - c.z), light = m.userData.hot === 'seat' && m.userData.d === undefined ? .7 : 1; list.push({ m, y: m.position.y, q: m.quaternion.clone(), wait: far * 13, a: power * light * (.2 + (i * 53 % 17) / 40) * clamp(1.25 - far / 26, .35, 1.2), tilt: m.userData.tall ? .09 * power : .05 * power, ax: V(Math.sin(i * 5), 0, Math.cos(i * 3)).normalize() }) })
     const end = 620 + 260
     return still = go(end, k => { const ms = k * end; shake = k < 1 ? Math.sin(ms / 17) * .16 * power * Math.max(0, 1 - ms / 260) : 0; place()
-      for (const o of list) { const t = ms - o.wait; let y = 0; if (t > 0 && t < 300) y = 4 * (t / 300) * (1 - t / 300); else if (t >= 300 && t < 470) y = .22 * 4 * ((t - 300) / 170) * (1 - (t - 300) / 170); o.m.position.y = o.y + o.a * y; o.m.quaternion.copy(o.q); if (y && k < 1) o.m.quaternion.premultiply(new T.Quaternion().setFromAxisAngle(o.ax, Math.sin(t / 48) * o.tilt * y)) } })
+      for (const o of list) { if (o.m.userData.up) continue; const t = ms - o.wait; let y = 0; if (t > 0 && t < 300) y = 4 * (t / 300) * (1 - t / 300); else if (t >= 300 && t < 470) y = .22 * 4 * ((t - 300) / 170) * (1 - (t - 300) / 170); o.m.position.y = o.y + o.a * y; o.m.quaternion.copy(o.q); if (y && k < 1) o.m.quaternion.premultiply(new T.Quaternion().setFromAxisAngle(o.ax, Math.sin(t / 48) * o.tilt * y)) } })
   }
 
   /* ================= 怪獸 ================= */
@@ -211,7 +219,7 @@ export async function makeTable(cv, { MON, CARD, load = () => { } }) {
   const keptAt = (j, n) => V(L.tray[0] * .4 + (j - (n - 1) / 2) * L.die * 1.14, L.die / 2 + .005, L.kept)
   const flatQ = k => P.faceQuat(dice[k].face, dice[k].keep ? 0 : (k * 53 % 11 - 5) * .06)
   const dieHome = k => { const kept = dice.map((d, j) => d.keep ? j : -1).filter(j => j >= 0); return dice[k].keep ? keptAt(kept.indexOf(k), kept.length) : slot(k, dice.length) }
-  function needDice(n) { while (dice.length > n) G.remove(dice.pop().m); while (dice.length < n) { const k = dice.length, m = P.die(L.die); hot(m, 'die', k); G.add(m); dice.push({ m, face: Game.FACES[k % 6], keep: false }); restDie(k) } }
+  function needDice(n) { while (dice.length > n) toss(dice.pop().m); while (dice.length < n) { const k = dice.length, m = P.die(L.die); hot(m, 'die', k); G.add(m); dice.push({ m, face: Game.FACES[k % 6], keep: false }); restDie(k) } }
   function restDie(k) { const d = dice[k]; d.m.material = P.dieSkin(d.face); d.m.position.copy(dieHome(k)); d.m.quaternion.copy(flatQ(k)) }
   // 留著的排到盤子前面，其他的回盤子裡
   async function keepDice(flags, ms = 240) { await still; hover(-1); let any = false; flags.forEach((v, k) => { if (dice[k] && dice[k].keep !== v) { dice[k].keep = v; any = true } }); if (any) sound('tick', { gain: .5 }); await Promise.all(dice.map((d, k) => { const p = dieHome(k); return p.distanceTo(d.m.position) > .02 ? move(d.m, { p, q: flatQ(k) }, ms, L.die * .5) : null })) }
@@ -251,34 +259,34 @@ export async function makeTable(cv, { MON, CARD, load = () => { } }) {
   }
   function raise(cards, gap = 0, ms = 460) {
     closeUp(true); const D = 11, H = cv.clientHeight, u = 2 * D * Math.tan(cam.fov * Math.PI / 360) / H, g = grid(cards.length, gap), q = cam.quaternion.clone().multiply(new T.Quaternion().setFromAxisAngle(V(1, 0, 0), Math.PI / 2))
-    up = { cards, g, rest: cards.map(c => ({ p: c.position.clone(), q: c.quaternion.clone(), s: c.scale.x })) }
+    const mine = up = { cards, g }
     veil.visible = true; veil.quaternion.copy(cam.quaternion); veil.position.copy(cam.position).add(V(0, 0, -(D + 1.4)).applyQuaternion(cam.quaternion)); const o0 = veil.material.opacity; go(ms * .7, t => { veil.material.opacity = mix(o0, .58, t) })
     sound('fan', { gain: .5 })
-    return Promise.all(cards.map((c, i) => { c.userData.up = true; c.castShadow = c.receiveShadow = false; const p = V((g[i].x - cv.clientWidth / 2) * u, (H / 2 - g[i].y) * u, -D).applyQuaternion(cam.quaternion).add(cam.position); return wait(i * 50).then(() => move(c, { p, q, s: g[i].h * u / 2.99 }, calm ? 1 : ms, 0, ease)) }))
+    return Promise.all(cards.map((c, i) => { c.userData.up = true; c.castShadow = c.receiveShadow = false; const p = V((g[i].x - cv.clientWidth / 2) * u, (H / 2 - g[i].y) * u, -D).applyQuaternion(cam.quaternion).add(cam.position); return wait(i * 50).then(() => up === mine && move(c, { p, q, s: g[i].h * u / 2.99 }, calm ? 1 : ms, 0, ease)) }))
   }
   function closeUp(now, skip) {
-    if (!up) return Promise.resolve(); const { cards, rest } = up; up = null; const v0 = veil.material.opacity, vl = veil; go(now || calm ? 1 : 260, t => { vl.material.opacity = v0 * (1 - t); if (t === 1 && !up) vl.visible = false })
-    return Promise.all(cards.map(async (c, i) => { if (c === skip) return; if (now || calm) { c.position.copy(rest[i].p); c.quaternion.copy(rest[i].q); c.scale.setScalar(rest[i].s) } else await move(c, rest[i], 340); c.userData.up = false; c.castShadow = c.receiveShadow = true })).then(draw)
+    if (!up) return Promise.resolve(); const { cards } = up; up = null; const v0 = veil.material.opacity, vl = veil; go(now || calm ? 1 : 260, t => { vl.material.opacity = v0 * (1 - t); if (t === 1 && !up) vl.visible = false })
+    return Promise.all(cards.map(async c => { if (c === skip) return; if (now || calm) lie(c); else await move(c, c.userData.rest, 340); if (up?.cards.includes(c)) return; c.userData.up = false; c.castShadow = c.receiveShadow = true })).then(draw)
   }
   // 從牌堆翻一張到第 j 格
   async function deal(j, k, late = 0) {
-    if (!k) { shop[j] = null; return } const c = setShop(newCard(k), j), p = c.position.clone(), q = c.quaternion.clone(); shop[j] = c; if (calm) return draw(); c.visible = false; await wait(late); c.visible = true
+    if (!k) { shop[j] = null; return } const c = setShop(newCard(k), j), p = c.position.clone(), q = c.quaternion.clone(); shop[j] = c; if (calm) return draw(); c.visible = false; await wait(late); c.visible = true; if (c.userData.up) return; const id = grab(c)
     c.position.set(L.pile[0], .5, L.pile[1]); const a = new T.Quaternion().setFromAxisAngle(V(0, 0, 1), Math.PI); c.quaternion.copy(a); sound('slide', { gain: .6 })
-    await go(520, t => { const e = inout(t); c.position.lerpVectors(V(L.pile[0], .5, L.pile[1]), p, e); c.position.y += 1.7 * 4 * t * (1 - t); c.quaternion.copy(q).multiply(new T.Quaternion().setFromAxisAngle(V(0, 0, 1), Math.PI * (1 - e))) }); sound('place', { gain: .5 })
+    await go(520, t => { if (c.userData.mv !== id) return; const e = inout(t); c.position.lerpVectors(V(L.pile[0], .5, L.pile[1]), p, e); c.position.y += 1.7 * 4 * t * (1 - t); c.quaternion.copy(q).multiply(new T.Quaternion().setFromAxisAngle(V(0, 0, 1), Math.PI * (1 - e))) }); sound('place', { gain: .5 })
   }
   // 買：付能量、卡片到自己面前（用一次的先舉起來給大家看，再收走）
   async function buy(i, k, j, keep, next, pay) {
     await still; const c = shop[j]; if (!c) return; shop[j] = null; const wasUp = c.userData.up; if (!wasUp) c.userData.up = true
     await Promise.all([wasUp ? closeUp(false, c) : null, pay ? fly('bolt', pay, () => dialPos(i, 'volt'), n => box.clone().add(V(n % 3 * .3 - .3, .2, 0))) : null]); c.castShadow = false
     if (!wasUp) { const D = 12, q = cam.quaternion.clone().multiply(new T.Quaternion().setFromAxisAngle(V(1, 0, 0), Math.PI / 2)), W = cv.clientWidth, H = cv.clientHeight, u = 2 * D * Math.tan(cam.fov * Math.PI / 360) / H, h = Math.min(H * .5, W * .62 * 1.424, 420); sound('fan', { gain: .5 }); await move(c, { p: V(0, 0, -D).applyQuaternion(cam.quaternion).add(cam.position), q, s: h * u / 2.99 }, calm ? 1 : 420, 0, ease); await wait(1500) } else await wait(200)
-    if (keep) { const t = seat[i]; hot(c, 'seat', i); t.cards.push(c); const at = cardRest(i, t.cards.length - 1, t.cards.length); await move(c, at, 480, .6); tidy(i, 200); sound('place', { gain: .8 }) }
-    else { await move(c, { p: V(L.pile[0] + (portrait ? 5 : 6), .4, L.pile[1] - 1), q: yaw(1), s: L.cardS }, 420, 1); G.remove(c) }
+    if (keep) { const t = seat[i]; hot(c, 'seat', i); t.cards.push(c); const at = rest(c, cardRest(i, t.cards.length - 1, t.cards.length)); await move(c, at, 480, .6); tidy(i, 200); sound('place', { gain: .8 }) }
+    else { await move(c, { p: V(L.pile[0] + (portrait ? 5 : 6), .4, L.pile[1] - 1), q: yaw(1), s: L.cardS }, 420, 1); toss(c) }
     c.userData.up = false; c.castShadow = c.receiveShadow = true; await deal(j, next)
   }
-  async function sweep(list) { await still; await closeUp(); sound('fan', { gain: .7 }); await Promise.all(shop.map(async (c, j) => { if (!c) return; await wait(j * 60); await move(c, { p: V(L.pile[0] + 7, .4, L.pile[1] - 1), q: yaw(1) }, 380, .8); G.remove(c) })); shop = [null, null, null]; await Promise.all(list.map((k, j) => deal(j, k, j * 160))) }
+  async function sweep(list) { await still; await closeUp(); sound('fan', { gain: .7 }); await Promise.all(shop.map(async (c, j) => { if (!c) return; await wait(j * 60); await move(c, { p: V(L.pile[0] + 7, .4, L.pile[1] - 1), q: yaw(1) }, 380, .8); toss(c) })); shop = [null, null, null]; await Promise.all(list.map((k, j) => deal(j, k, j * 160))) }
 
   // 東京在發亮：可以跳進去
-  function light(spot) { if (glow) { loops.delete(glow.f); G.remove(glow.m); glow = null } if (!spot) return draw(); const [x, z] = spots[spot], R = (spot === 'bay' ? 1.55 : 1.75) * L.map[2] / 11.4, m = new T.Mesh(new T.TorusGeometry(R + .2, .09, 10, 72), new T.MeshBasicMaterial({ color: '#ffd36b', transparent: true })); m.rotation.x = Math.PI / 2; m.position.set(x, MAP_Y + .2, z); G.add(m); const f = t => { const k = calm ? 0 : t / 900 % 1; m.scale.setScalar(1 + k * .3); m.material.opacity = 1 - k * .85 }; loops.add(f); glow = { m, f }; wake() }
+  function light(spot) { if (glow) { loops.delete(glow.f); toss(glow.m); glow = null } if (!spot) return draw(); const [x, z] = spots[spot], R = (spot === 'bay' ? 1.55 : 1.75) * L.map[2] / 11.4, m = new T.Mesh(new T.TorusGeometry(R + .2, .09, 10, 72), new T.MeshBasicMaterial({ color: '#ffd36b', transparent: true })); m.rotation.x = Math.PI / 2; m.position.set(x, MAP_Y + .2, z); G.add(m); const f = t => { const k = calm ? 0 : t / 900 % 1; m.scale.setScalar(1 + k * .3); m.material.opacity = 1 - k * .85 }; loops.add(f); glow = { m, f }; wake() }
 
   /* ================= 手指點到什麼 ================= */
   const ray = new T.Raycaster()
@@ -295,7 +303,7 @@ export async function makeTable(cv, { MON, CARD, load = () => { } }) {
   const api = {
     build, sync, look, jolt, land, jump, smack, wobble, fall, fly, dial, pulse, dialPos, keepDice, hover, roll, hop, dieAt, raise, closeUp, buy, sweep, light, pick, wait, turnRing, draw, bolts, go,
     fitCam, screen, get up() { return up }, get seat() { return seat }, get dice() { return dice }, get shop() { return shop }, get mode() { return mode }, set speed(v) { speed = v }, get speed() { return speed },
-    skip() { running.forEach(a => { a.t0 = -1e9 }); wake() }, set room(v) { room = v }, get room() { return room }, head: i => { const c = seat[i].st; return screen(c.position.clone().add(V(0, c.userData.tall * c.scale.y, 0))) }, foot: i => screen(seat[i].st.position.clone().add(V(0, 0, .9))), boxPos: k => box.clone().add(V(k % 3 * .4 - .4, 0, 0)), boltPos: (i, k) => boltAt(i, Math.min(k, 9)).add(V(0, .2, 0)), info: () => r.info.render,
+    skip() { running.forEach(a => { a.t0 = -1e9 }); wake() }, set room(v) { room = v }, get room() { return room }, head: i => { const c = seat[i].st; return screen(c.position.clone().add(V(0, c.userData.tall * c.scale.y, 0))) }, foot: i => screen(seat[i].st.position.clone().add(V(0, 0, .9))), boxPos: k => box.clone().add(V(k % 3 * .4 - .4, 0, 0)), boltPos: (i, k) => boltAt(i, Math.min(k, 9)).add(V(0, .2, 0)), info: () => r.info,
     resized() { const s = [cv.clientWidth, cv.clientHeight]; if (s.join() === was.join()) return false; was = s; return true },
   }
   return api
