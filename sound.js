@@ -1,11 +1,13 @@
-/* 聲音：全部剪在一支 media/t/sfx.mp3 裡，這裡記每一聲從第幾秒開始、多長（表由工作單 附件/音效.py 印出來，換聲音就重跑再貼）。
+/* 聲音：音效全部剪在一支 media/t/sfx2.mp3 裡，這裡記每一聲從第幾秒開始、多長（表由工作單 附件/音效.py 印出來，換聲音就重跑再貼）。
+   配樂是 media/t/music.mp3（工作單 附件/配樂.py 做的），另外抓，抓不到也不影響音效。
    瀏覽器規定要先按過一下才能出聲，所以第一次按任何地方時呼叫 wake()。 */
 const Sound = (() => {
-  const AT = {"boom":[[0.42,0.95]],"hit":[[1.49,0.369]],"fall":[[1.979,0.214]],"die":[[2.312,0.059],[2.492,0.061],[2.673,0.057],[2.85,0.058]],"shake":[[3.027,0.6]],"throw":[[3.747,0.21],[4.078,0.152]],"tick":[[4.349,0.054]],"tock":[[4.523,0.067]],"chip":[[4.71,0.065],[4.895,0.04],[5.055,0.12]],"fan":[[5.295,0.683]],"slide":[[6.099,0.089],[6.307,0.169],[6.597,0.316]],"place":[[7.033,0.149],[7.301,0.218]],"whoosh":[[7.64,0.42]],"turn":[[8.18,0.227]],"win":[[8.527,3.682]]};
-  const MARK = .1, save = { vol: 80, on: true }; try { Object.assign(save, JSON.parse(localStorage.getItem('tokyo-landfall-sfx') || '{}')); } catch { }
+  const AT = {"boom":[[0.42,0.95]],"hit":[[1.49,0.33],[1.94,0.297]],"fall":[[2.357,0.704]],"die":[[3.181,0.059],[3.36,0.061],[3.541,0.057],[3.718,0.058]],"shake":[[3.895,0.6]],"throw":[[4.615,0.21],[4.946,0.152]],"tick":[[5.217,0.054]],"tock":[[5.391,0.067]],"chip":[[5.578,0.065],[5.763,0.04],[5.923,0.12]],"fan":[[6.163,0.683]],"slide":[[6.967,0.089],[7.175,0.169],[7.465,0.316]],"place":[[7.901,0.149],[8.169,0.218]],"whoosh":[[8.508,0.36]],"turn":[[8.988,0.63]],"note":[[9.738,0.55],[10.408,0.55],[11.078,0.55],[11.748,0.55],[12.418,0.55],[13.088,0.55]],"pluck":[[13.758,0.5],[14.378,0.5],[14.998,0.5],[15.618,0.5],[16.238,0.5],[16.858,0.5]],"buy":[[17.478,0.81]],"miss":[[18.408,0.74]],"win":[[19.268,2.5]]};
+  const MARK = .1, save = { vol: 80, on: true, music: true }; try { Object.assign(save, JSON.parse(localStorage.getItem('tokyo-landfall-sfx') || '{}')); } catch { }
   const keep = () => { try { localStorage.setItem('tokyo-landfall-sfx', JSON.stringify(save)); } catch { } }, level = () => save.on ? (save.vol / 100) ** 2 * 1.4 : 0;
-  let ac, master, buf, raw, busy, off = 0, last = {};
-  const load = () => raw ??= fetch('media/t/sfx.mp3').then(r => { if (!r.ok) throw Error(r.status); return r.arrayBuffer(); }).catch(() => { raw = null; });
+  const LOOP = 32, PAD = .5, QUIET = .32;   // 配樂檔頭尾各多接半秒，只在中間 32 秒繞；QUIET＝配樂比音效小聲多少
+  let ac, master, buf, raw, busy, off = 0, last = {}, band, tune, song;
+  const load = () => raw ??= fetch('media/t/sfx2.mp3').then(r => { if (!r.ok) throw Error(r.status); return r.arrayBuffer(); }).catch(() => { raw = null; });
   function open() {
     const A = window.AudioContext || window.webkitAudioContext; if (!A) return; ac = new A(); master = ac.createGain(); master.gain.value = level();
     const lim = ac.createDynamicsCompressor(); lim.threshold.value = -3; lim.ratio.value = 20; lim.knee.value = 0; lim.attack.value = .002; lim.release.value = .1; master.connect(lim).connect(ac.destination);
@@ -15,14 +17,25 @@ const Sound = (() => {
     const b = await load(); if (!b) return; const x = await ac.decodeAudioData(b.slice(0)), d = x.getChannelData(0); let i = 0; while (i < d.length && Math.abs(d[i]) < .3) i++;
     off = i / x.sampleRate - MARK; buf = x;   // 開頭那聲記號實際落在哪，後面全部跟著挪
   }
+  // 配樂：第一次按下去才抓；關掉就淡出停掉，打開從頭放
+  async function music() {
+    if (!ac || !save.music || band || tune) return; const me = tune = {};
+    try { song ??= await fetch('media/t/music.mp3').then(r => { if (!r.ok) throw Error(r.status); return r.arrayBuffer(); }).then(b => ac.decodeAudioData(b)); } catch { if (tune === me) tune = null; return; }   // 沒抓到：下次再按任何地方重抓
+    if (tune !== me) return; tune = null; const n = ac.createBufferSource(), g = ac.createGain(), t = ac.currentTime; Object.assign(n, { buffer: song, loop: true, loopStart: PAD, loopEnd: PAD + LOOP }); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(QUIET, t + 1.2); n.connect(g).connect(master); n.start(0, PAD); band = { n, g };
+  }
+  function hush() { tune = null; if (!band) return; const { n, g } = band, t = ac.currentTime; band = null; g.gain.cancelScheduledValues(t); g.gain.setTargetAtTime(0, t, .12); n.stop(t + .8); }
+  // 贏的那段旋律出來時，配樂先讓開，奏完再回來
+  function aside(s) { if (!band) return; const g = band.g.gain, t = ac.currentTime; g.cancelScheduledValues(t); g.setTargetAtTime(0, t, .08); g.setTargetAtTime(QUIET, t + s, .7); }
   document.addEventListener('visibilitychange', () => { if (ac) document.hidden ? ac.suspend() : ac.resume(); });
   return {
-    save, load, get state() { return ac?.state; }, get ready() { return !!buf; }, get log() { return last; },
-    wake() { if (!ac) open(); if (ac && !buf) busy ??= read().catch(() => { raw = null; }).finally(() => { busy = null; }); ac?.resume().catch(() => { }); },
-    play(k, { gain = 1 } = {}) {
+    save, load, get state() { return ac?.state; }, get ready() { return !!buf; }, get log() { return last; }, get playing() { return !!band; },
+    wake() { if (!ac) open(); if (ac && !buf) busy ??= read().catch(() => { raw = null; }).finally(() => { busy = null; }); ac?.resume().catch(() => { }); music(); },
+    // step：第幾顆。得分、拿能量時一顆比一顆高，音高要準，所以不隨機變調
+    play(k, { gain = 1, step } = {}) {
       last[k] = (last[k] || 0) + 1; if (!buf || ac.state !== 'running' || !AT[k]) return;
-      const l = AT[k], [t, s] = l[Math.random() * l.length | 0], n = ac.createBufferSource(), g = ac.createGain(); n.buffer = buf; n.playbackRate.value = l.length > 1 ? .94 + Math.random() * .12 : 1; g.gain.value = gain; n.connect(g).connect(master); n.start(0, Math.max(0, t + off), s + .03);
+      const l = AT[k], [t, s] = l[step === undefined ? Math.random() * l.length | 0 : Math.min(step, l.length - 1)], n = ac.createBufferSource(), g = ac.createGain(); n.buffer = buf; n.playbackRate.value = l.length > 1 && step === undefined ? .94 + Math.random() * .12 : 1; g.gain.value = gain; n.connect(g).connect(master); n.start(0, Math.max(0, t + off), s + .03); if (k === 'win') aside(s + .3);
     },
+    set music(v) { save.music = v; keep(); v ? music() : hush(); },
     set vol(v) { save.vol = v; keep(); if (ac) master.gain.setTargetAtTime(level(), ac.currentTime, .02); }, set on(v) { save.on = v; keep(); if (ac) master.gain.setTargetAtTime(level(), ac.currentTime, .02); },
   };
 })();

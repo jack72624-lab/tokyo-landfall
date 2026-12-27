@@ -207,7 +207,7 @@ export async function makeTable(cv, { MON, CARD, load = () => { } }) {
   async function fly(kind, n, from, to, end) {
     n = Math.min(n, 9); await Promise.all([...Array(n)].map(async (_, k) => {
       const m = P.token(kind, kind === 'bolt' ? .72 : 1), a = from(k), b = to(k); m.position.copy(a); m.visible = false; m.rotation.y = k; G.add(m); await wait(k * 70); m.visible = true
-      const r0 = m.rotation.y; await go(460, t => { const e = inout(t); m.position.lerpVectors(a, b, e); m.position.y += 2.6 * 4 * t * (1 - t); m.rotation.set(t * 6.28, r0 * (1 - t), 0) }); G.remove(m); sound(kind === 'bolt' ? 'chip' : 'tock', { gain: .55 }); end?.(k)
+      const r0 = m.rotation.y; await go(460, t => { const e = inout(t); m.position.lerpVectors(a, b, e); m.position.y += 2.6 * 4 * t * (1 - t); m.rotation.set(t * 6.28, r0 * (1 - t), 0) }); G.remove(m); if (kind === 'bolt') sound('chip', { gain: .45 }); sound(kind === 'star' ? 'note' : 'pluck', { gain: .7, step: k }); end?.(k)
     }))
   }
   const dialPos = (i, k) => seat[i].d[k].mesh.getWorldPosition(V(0, 0, 0)).add(V(0, .3, 0))

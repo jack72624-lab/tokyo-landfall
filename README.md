@@ -8,4 +8,4 @@
 - `table.js` 桌子和每個動作、`pieces.js` 立牌、骰子、卡片這些零件
 - `ui.js` 文字、按鈕、每件事怎麼演，`sound.js` 聲音，`net.js` 開房間，`main.js` 串起來
 - `vendor/` three.js（MIT）、PeerJS 1.5.5（MIT）
-- 音效用 Kenney 的賭場包和撞擊包（CC0），字體是 Noto Serif TC 和 Dela Gothic One（OFL）
+- 配樂是 Of Far Different Nature 的 Recorder Jam（CC0，opengameart.org/content/recorder-jam）；音效用 Kenney 的賭場包和撞擊包（CC0），木琴、撥弦、彈簧聲是程式算的；字體是 Noto Serif TC 和 Dela Gothic One（OFL）

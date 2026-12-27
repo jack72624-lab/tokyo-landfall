@@ -104,9 +104,9 @@ export function makeUI(T) {
     async gain({ p, s: x }, s) { const k = with_(x.face); say(`${k.length} 個${SAY[x.face]}，${x.score} 分`); await T.hop(k); await stars(p, x.score, j => T.dieAt(k[j % k.length])); put(p, s); num(p, x.score, 'star'); await wait(380) },
     async bonus({ p, n }, s) { say(`${CARD.hunter.name}，多 ${n} 分`); await stars(p, n, () => P3(p)); put(p, s); num(p, n, 'star'); await wait(300) },
     async heal({ p, n }, s) { say(`${nm(p)}補 ${n} 血`); const k = with_('heart'); await T.hop(k); await T.fly('heart', n, j => T.dieAt(k[j % k.length]), () => T.dialPos(p, 'heart')); put(p, s); num(p, n, 'heart'); await wait(260) },
-    async noisy() { say('在東京裡不能補血'); await T.hop(with_('heart')); await wait(620) },
+    async noisy() { say('在東京裡不能補血'); Sound.play('miss', { gain: .8 }); await T.hop(with_('heart')); await wait(620) },
     async power({ p, n }, s) { say(`${nm(p)}拿 ${n} 能量`); await T.hop(with_('energy')); await volts(p, n, s); await wait(200) },
-    async miss() { say('沒有對手可以打'); await T.hop(with_('claw')); await wait(520) },
+    async miss() { say('沒有對手可以打'); Sound.play('miss', { gain: .8 }); await T.hop(with_('claw')); await wait(520) },
     async hit({ p, list }, s) {
       say(list.length > 1 ? `${nm(p)}打全部的人` : `${nm(p)}打${nm(list[0].q)}`); await T.hop(with_('claw'))
       await T.smack(p, list.map(x => x.q), () => list.forEach(({ q, n }) => { T.dial(q, 'heart', s.P[q].hp); num(q, n ? -n : '擋下', 'hurt') })); await wait(240)
@@ -120,8 +120,8 @@ export function makeUI(T) {
     async sweep({ p }, s) { say(`${nm(p)}換三張卡片`); T.dial(p, 'volt', s.P[p].volt); T.bolts(p, s.P[p].volt); await T.sweep(s.shop); await wait(200) },
     async buy({ p, c, k, pay, hp, volt, score }, s) {
       say(`${nm(p)}買了${CARD[c].name}`); const q = s.P[p]; T.dial(p, 'volt', q.volt - volt); T.bolts(p, q.volt - volt)
-      await T.buy(p, c, k, CARD[c].keep, s.shop[k], pay)
-      if (volt > 0) await volts(p, volt, s); if (score) { await stars(p, score, () => P3(p)); num(p, score, 'star') } if (hp) { if (hp < 0) { Sound.play('hit', { gain: .7 }); T.wobble(p) } num(p, hp, hp < 0 ? 'hurt' : 'heart') } if (c === 'dark') Sound.play('tock'); put(p, s); await wait(260)
+      await T.buy(p, c, k, CARD[c].keep, s.shop[k], pay); Sound.play('buy', { gain: p === me ? .9 : .6 })
+      if (volt > 0) await volts(p, volt, s); if (score) { await stars(p, score, () => P3(p)); num(p, score, 'star') } if (hp) { if (hp < 0) { Sound.play('hit', { gain: .7 }); T.wobble(p) } num(p, hp, hp < 0 ? 'hurt' : 'heart') } if (c === 'dark') Sound.play('miss'); put(p, s); await wait(260)
     },
     async win({ p, how }, s) {
       const id = gen; quiet(); say(''); if (T.up) await T.closeUp(); Sound.play('win'); T.look('map', 1400); for (const i of [s.tokyo, s.bay]) if (i !== null && i !== p) T.jump(i, 'home'); await wait(1900); if (id !== gen) return
