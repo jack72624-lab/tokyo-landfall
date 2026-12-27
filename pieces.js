@@ -1,4 +1,4 @@
-// 桌上每一樣零件怎麼做出來：立牌、骰子、能力卡、玩家板、木圓片、能量方塊。只管長相，不管規則
+// 桌上每一樣零件怎麼做出來：立牌、骰子、能力卡、玩家板、木圓片、閃電能量。只管長相，不管規則
 import * as T from './vendor/three.js'
 
 export const INK = '#1d2440', PAPER = '#f1e6cf', RED = '#c5402b'
@@ -85,24 +85,36 @@ export function faceQuat(k, yaw = 0) {
   return new T.Quaternion().setFromAxisAngle(new T.Vector3(0, 1, 0), yaw).multiply(new T.Quaternion().setFromRotationMatrix(to.multiply(from.invert())))
 }
 
-/* 能量方塊 */
-let cubeGeo, cubeMat
-export function cube() { cubeGeo ??= new T.RoundedBoxGeometry(.34, .34, .34, 3, .04); cubeMat ??= new T.MeshPhysicalMaterial({ color: '#1f9a6c', roughness: .12, clearcoat: 1, clearcoatRoughness: .08, emissive: '#0a4a35', emissiveIntensity: .5 }); const m = new T.Mesh(cubeGeo, cubeMat); m.castShadow = m.receiveShadow = true; return m }
+/* 小零件：閃電（能量）、星星（分數）、愛心（血）。形狀和骰子上印的一樣，壓克力切片 */
+const TOK = {}
+export function token(k, size = .62) {
+  const o = TOK[k] ??= (() => {
+    let s
+    if (k === 'bolt') s = new T.Shape([[60, 4], [18, 56], [44, 56], [35, 96], [82, 40], [54, 40]].map(([x, y]) => new T.Vector2((x - 50) / 100, (50 - y) / 100)))
+    else if (k === 'star') s = new T.Shape([...Array(10)].map((_, i) => { const a = Math.PI / 2 + i * Math.PI / 5, r = i % 2 ? .23 : .5; return new T.Vector2(Math.cos(a) * r, Math.sin(a) * r) }))
+    else { s = new T.Shape(); s.moveTo(0, -.42); s.bezierCurveTo(-.62, -.02, -.52, .46, -.22, .43); s.bezierCurveTo(-.09, .42, 0, .32, 0, .24); s.bezierCurveTo(0, .32, .09, .42, .22, .43); s.bezierCurveTo(.52, .46, .62, -.02, 0, -.42) }
+    const g = new T.ExtrudeGeometry(s, { depth: .16, bevelSize: .03, bevelThickness: .03, bevelSegments: 2, curveSegments: 10 }); g.translate(0, 0, .03); g.rotateX(-Math.PI / 2)
+    const c = { bolt: ['#1fa673', '#0b5a3f'], star: ['#eab23a', '#5a3c06'], heart: ['#cf4530', '#4e120a'] }[k]
+    return [g, new T.MeshPhysicalMaterial({ color: c[0], emissive: c[1], emissiveIntensity: .55, roughness: .16, clearcoat: 1, clearcoatRoughness: .08 })]
+  })()
+  const m = new T.Mesh(o[0], o[1]); m.scale.setScalar(size); m.castShadow = m.receiveShadow = true; return m
+}
 
 /* 能力卡 */
 const CW = 660, CH = 940
 const wrap = (g, s, w) => { const out = ['']; for (const ch of s) { if (g.measureText(out.at(-1) + ch).width > w && !'，。、！'.includes(ch)) out.push(''); out[out.length - 1] += ch } return out }
 export function cardFace({ name, cost, text, keep, color }, art) {
   const [c, g] = canvas(CW, CH); g.fillStyle = PAPER; g.fillRect(0, 0, CW, CH)
-  g.fillStyle = color; rr(g, 26, 26, CW - 52, CH - 52, 26); g.fill()
-  g.save(); rr(g, 44, 150, CW - 88, 410, 8); g.clip(); if (art) cover(g, art.im, 44, 150, CW - 88, 410, art.x, art.y); g.restore()
-  g.strokeStyle = INK; g.lineWidth = 5; rr(g, 44, 150, CW - 88, 410, 8); g.stroke()
-  g.fillStyle = PAPER; g.font = `900 72px ${TXT}`; g.textBaseline = 'middle'; g.textAlign = 'left'; g.fillText(name, 52, 92)
-  g.beginPath(); g.arc(CW - 92, 92, 56, 0, 7); g.fillStyle = '#1b7d59'; g.fill(); g.lineWidth = 6; g.strokeStyle = PAPER; g.stroke()
-  g.fillStyle = '#fff'; g.font = `64px ${NUM}`; g.textAlign = 'center'; g.fillText(cost, CW - 92, 90)
-  g.fillStyle = PAPER; rr(g, 44, 580, CW - 88, CH - 624, 8); g.fill()
-  g.fillStyle = INK; g.font = `900 58px ${TXT}`; g.textAlign = 'left'; wrap(g, text, CW - 140).forEach((l, i) => g.fillText(l, 70, 636 + i * 74))
-  g.font = `900 30px ${TXT}`; g.fillStyle = color; g.fillText(keep ? '留著' : '用一次', 74, CH - 82)
+  g.fillStyle = color; rr(g, 24, 24, CW - 48, CH - 48, 28); g.fill()
+  g.save(); rr(g, 42, 142, CW - 84, 366, 8); g.clip(); if (art) cover(g, art, 42, 142, CW - 84, 366); g.restore()
+  g.strokeStyle = INK; g.lineWidth = 5; rr(g, 42, 142, CW - 84, 366, 8); g.stroke()
+  g.fillStyle = PAPER; g.font = `900 78px ${TXT}`; while (g.measureText(name).width > CW - 212) g.font = `900 ${parseInt(g.font.slice(4)) - 3}px ${TXT}`; g.textBaseline = 'middle'; g.textAlign = 'left'; g.fillText(name, 50, 88)
+  // 價錢畫在閃電上，跟桌上的能量同一個形狀
+  g.beginPath(); g.arc(CW - 88, 88, 60, 0, 7); g.fillStyle = PAPER; g.fill(); g.beginPath(); g.arc(CW - 88, 88, 53, 0, 7); g.fillStyle = '#14724f'; g.fill(); draw(g, 'bolt', CW - 88, 88, 98, '#46c794')
+  g.font = `62px ${NUM}`; g.textAlign = 'center'; g.lineWidth = 12; g.lineJoin = 'round'; g.strokeStyle = '#14724f'; g.strokeText(cost, CW - 88, 86); g.fillStyle = '#fff'; g.fillText(cost, CW - 88, 86)
+  g.fillStyle = PAPER; rr(g, 42, 526, CW - 84, CH - 568, 8); g.fill()
+  g.fillStyle = INK; g.textAlign = 'left'; g.font = `900 74px ${TXT}`; const L = wrap(g, text, CW - 124); L.forEach((l, i) => g.fillText(l, 62, 586 + i * 92))
+  g.font = `900 34px ${TXT}`; const t = keep ? '一直有效' : '用一次', w = g.measureText(t).width + 36; g.fillStyle = color; rr(g, CW - 58 - w, CH - 112, w, 54, 6); g.fill(); g.fillStyle = PAPER; g.fillText(t, CW - 40 - w, CH - 84)
   return tex(c)
 }
 let backTex
@@ -113,26 +125,36 @@ export function cardBack() {
   g.beginPath(); g.arc(CW / 2, CH / 2, 178, 0, 7); g.fillStyle = PAPER; g.fill(); g.beginPath(); g.arc(CW / 2, CH / 2, 160, 0, 7); g.fillStyle = RED; g.fill(); draw(g, 'bolt', CW / 2, CH / 2, 200, PAPER); g.restore()
   return backTex = tex(c)
 }
-export const card = map => board(2.1, 2.99, .035, .12, map, '#efe6d2', .5)
+export function card(map) {
+  const m = board(2.1, 2.99, .035, .12, map, '#efe6d2', .5), b = new T.Mesh(backGeo ??= new T.PlaneGeometry(2.06, 2.95).rotateX(Math.PI / 2), backMat ??= new T.MeshStandardMaterial({ map: cardBack(), roughness: .6 }))
+  b.position.y = -.004; m.add(b); return m
+}
+let backGeo, backMat
 
-/* 玩家板：左邊名字和分數窗，右邊怪獸，右下血量窗 */
+/* 玩家板：左上分數、右上能量、右下血、左下名字；四個都能隨時改 */
 export function mat({ name, color }, im, w = 5, d = 3.1) {
   const X = 1000, Y = X * d / w, [c, g] = canvas(X, Y)
   g.fillStyle = PAPER; g.fillRect(0, 0, X, Y); g.save(); rr(g, 22, 22, X - 44, Y - 44, 30); g.clip(); g.fillStyle = color; g.fillRect(0, 0, X, Y)
-  g.translate(X * .66, Y * .62); g.fillStyle = 'rgba(255,240,205,.2)'; for (let i = 0; i < 16; i++) { g.rotate(Math.PI / 8); g.beginPath(); g.moveTo(0, 0); g.lineTo(1100, -108); g.lineTo(1100, 108); g.fill() } g.setTransform(1, 0, 0, 1, 0, 0)
-  const s = Y * 1.32 / im.height; g.imageSmoothingQuality = 'high'; g.drawImage(im, X * .62 - im.width * s / 2, Y * .05, im.width * s, im.height * s); g.restore()
-  g.textBaseline = 'middle'; g.textAlign = 'left'; g.font = `900 104px ${TXT}`; g.lineJoin = 'round'; g.lineWidth = 18; g.strokeStyle = PAPER; g.strokeText(name, 56, Y - 104); g.fillStyle = INK; g.fillText(name, 56, Y - 104)
-  const m = board(w, d, .1, .16, tex(c)), dials = {}
-  for (const [k, x, z, bg] of [['star', -w / 2 + .86, -d / 2 + .84, '#e8b13c'], ['heart', w / 2 - .86, d / 2 - .8, RED]]) {
-    const o = new T.Mesh(new T.CircleGeometry(.72, 48), new T.MeshPhysicalMaterial({ transparent: true, roughness: .5, clearcoat: .3 })); o.rotation.x = -Math.PI / 2; o.position.set(x, .108, z); o.receiveShadow = true; o.renderOrder = 2; m.add(o)
-    const [c2, g2] = canvas(256, 256), t = tex(c2); o.material.map = t
+  g.translate(X * .56, Y * .62); g.fillStyle = 'rgba(255,240,205,.2)'; for (let i = 0; i < 16; i++) { g.rotate(Math.PI / 8); g.beginPath(); g.moveTo(0, 0); g.lineTo(1100, -108); g.lineTo(1100, 108); g.fill() } g.setTransform(1, 0, 0, 1, 0, 0)
+  const s = Y * 1.32 / im.height; g.imageSmoothingQuality = 'high'; g.drawImage(im, X * .53 - im.width * s / 2, Y * .05, im.width * s, im.height * s); g.restore()
+  const m = board(w, d, .1, .16, tex(c)), dials = {}, r = Math.min(.78, w * .155)
+  const flat = (geo, x, z, cw, ch) => { const [c2, g2] = canvas(cw, ch), t = tex(c2), o = new T.Mesh(geo, new T.MeshPhysicalMaterial({ map: t, transparent: true, roughness: .5, clearcoat: .3 })); o.rotation.x = -Math.PI / 2; o.position.set(x, .108, z); o.receiveShadow = true; o.renderOrder = 2; m.add(o); return [o, g2, t] }
+  for (const [k, ic, x, z, bg, fg] of [['star', 'star', -w / 2 + r + .13, -d / 2 + r + .12, '#e0a52c', PAPER], ['volt', 'bolt', w / 2 - r - .13, -d / 2 + r + .12, '#17805a', '#a8e8c9'], ['heart', 'heart', w / 2 - r - .13, d / 2 - r - .12, RED, PAPER]]) {
+    const [o, g2, t] = flat(new T.CircleGeometry(r, 48), x, z, 256, 256)
     dials[k] = v => {
+      if (dials[k].v === v) return; dials[k].v = v
       g2.clearRect(0, 0, 256, 256); g2.beginPath(); g2.arc(128, 128, 124, 0, 7); g2.fillStyle = PAPER; g2.fill(); g2.beginPath(); g2.arc(128, 128, 112, 0, 7); g2.fillStyle = bg; g2.fill()
-      draw(g2, k, 128, k === 'heart' ? 136 : 126, 206, PAPER); g2.fillStyle = INK; g2.font = `${v > 9 ? 76 : 90}px ${NUM}`; g2.textAlign = 'center'; g2.textBaseline = 'middle'; g2.fillText(v, 128, k === 'heart' ? 120 : 134); t.needsUpdate = true
+      draw(g2, ic, 128, k === 'heart' ? 136 : 126, k === 'volt' ? 214 : 206, fg); g2.font = `${v > 9 ? 84 : 100}px ${NUM}`; g2.textAlign = 'center'; g2.textBaseline = 'middle'; const y = k === 'heart' ? 120 : 132
+      if (k === 'volt') { g2.lineWidth = 16; g2.lineJoin = 'round'; g2.strokeStyle = fg; g2.strokeText(v, 128, y) } g2.fillStyle = INK; g2.fillText(v, 128, y); t.needsUpdate = true
     }
-    dials[k](k === 'heart' ? 10 : 0)
+    dials[k].mesh = o; dials[k](k === 'heart' ? 10 : 0)
   }
-  m.userData.dials = dials
+  const nw = w * .72, [, g3, t3] = flat(new T.PlaneGeometry(nw, .92), -w / 2 + nw / 2 + .1, d / 2 - .58, 720, 920 * 720 / nw / 1000 | 0), H = g3.canvas.height
+  dials.name = v => {
+    if (dials.name.v === v) return; dials.name.v = v; g3.clearRect(0, 0, 720, H); let f = H * .74; do { g3.font = `900 ${f -= 2}px ${TXT},"PingFang TC",sans-serif` } while (g3.measureText(v).width > 640)
+    g3.textBaseline = 'middle'; g3.lineJoin = 'round'; g3.lineWidth = f * .2; g3.strokeStyle = PAPER; g3.strokeText(v, 34, H / 2); g3.fillStyle = INK; g3.fillText(v, 34, H / 2); t3.needsUpdate = true
+  }
+  dials.name(name); m.userData.dials = dials
   return m
 }
 
