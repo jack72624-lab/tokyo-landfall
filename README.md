@@ -1,9 +1,11 @@
 # 東京上陸
 
-四隻巨獸搶一座東京。擲骰、出手、拿下城市。一個人對三隻電腦，或開房間和朋友一起玩。
+六隻怪獸搶一座東京的桌遊，2 到 6 人。丟骰子、打對手、買卡片，先拿到 20 分或活到最後就贏。一個人對電腦，或開房間把連結傳給朋友一起玩。
 
 純靜態網頁，沒有伺服器、不存資料。本機要用 http 開（直接點檔案開不起來）。
 
 - `game.js` 規則，唯一一份
-- `stage.js` 舞台和怪獸、`ui.js` 骰子和按鈕、`sound.js` 聲音、`net.js` 開房間、`main.js` 串起來
-- `vendor/` PeerJS 1.5.5（MIT）
+- `table.js` 桌子和每個動作、`pieces.js` 立牌、骰子、卡片這些零件
+- `ui.js` 文字、按鈕、每件事怎麼演，`sound.js` 聲音，`net.js` 開房間，`main.js` 串起來
+- `vendor/` three.js（MIT）、PeerJS 1.5.5（MIT）
+- 音效用 Kenney 的賭場包和撞擊包（CC0），字體是 Noto Serif TC 和 Dela Gothic One（OFL）

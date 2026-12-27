@@ -127,7 +127,7 @@ window.App = { show, awake, start, clear, home, pick, paint, banner, leave, stor
 
 /* ---- 開場 ---- */
 try {
-  Sound.load(); T = await makeTable(stage, { MON, CARD, load: p => $('#load').style.setProperty('--p', p) }); UI = window.UI = makeUI(T)
+  Sound.load(); T = await makeTable(stage, { MON, CARD, load: p => $('#load').style.setProperty('--p', p) }); UI = window.UI = makeUI(T); UI.tags.forEach((t, i) => t.e.onclick = () => choose(i))
   UI.onHome = () => { shown = -1; stand(true) }; new ResizeObserver(() => UI.resized()).observe(stage); T.resized()
   if (q.has('fast')) $('#fast').click()
   const code = location.hash.slice(1).toUpperCase()

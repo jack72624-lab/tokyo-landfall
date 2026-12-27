@@ -104,7 +104,13 @@ export function token(k, size = .62) {
 
 /* 能力卡 */
 const CW = 660, CH = 940
-const wrap = (g, s, w) => { const out = ['']; for (const ch of s) { if (g.measureText(out.at(-1) + ch).width > w && !'，。、！'.includes(ch)) out.push(''); out[out.length - 1] += ch } return out }
+// 一行放不下就分兩行：有逗號從逗號斷，沒有就斷在兩行最接近的地方；數字跟它的單位不拆開
+const wrap = (g, s, w) => {
+  const len = t => g.measureText(t.trim()).width, fits = k => len(s.slice(0, k)) <= w && len(s.slice(k)) <= w; if (len(s) <= w) return [s]
+  const comma = s.indexOf('，') + 1; let best = comma && fits(comma) ? comma : 0
+  if (!best) for (let k = 1, d = Infinity; k < s.length; k++) { const gap = Math.abs(len(s.slice(0, k)) - len(s.slice(k))) + (len(s.slice(0, k)) < len(s.slice(k)) ? 1 : 0); if (fits(k) && !/[\d ]$/.test(s.slice(0, k)) && !/^[ ，]/.test(s.slice(k)) && gap < d) { d = gap; best = k } }
+  return best ? [s.slice(0, best).trim(), s.slice(best).trim()] : [s]
+}
 export function cardFace({ name, cost, text, keep, color }, art) {
   const [c, g] = canvas(CW, CH); g.fillStyle = PAPER; g.fillRect(0, 0, CW, CH)
   g.fillStyle = color; rr(g, 24, 24, CW - 48, CH - 48, 28); g.fill()

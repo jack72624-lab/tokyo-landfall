@@ -128,7 +128,7 @@ export function makeUI(T) {
   /* ---- 擺桌子 ---- */
   const seats = s => ({ mode: 'play', me, state: { ...s, P: s.P.map((p, i) => ({ ...p, name: who[i] || '' })) } })
   // 上下留多少給字和按鈕：量真的高度
-  function fit() { const h = body.dataset.mode === 'home', top = h ? $('#title').getBoundingClientRect().bottom + 6 : (T.portrait || innerWidth / innerHeight < .95 ? line : $('#bar')).getBoundingClientRect().bottom + 6, b = h ? innerHeight - $('#lobby').getBoundingClientRect().top + 30 : innerHeight - $('#act').getBoundingClientRect().top + 8; T.room = { top: Math.min(top, innerHeight * .3), bottom: Math.min(b, innerHeight * .42) } }
+  function fit() { const h = body.dataset.mode === 'home', top = h ? $('#title').getBoundingClientRect().bottom + 6 : (T.portrait || innerWidth / innerHeight < .95 ? line : $('#bar')).getBoundingClientRect().bottom + 6, b = h ? innerHeight - $('#lobby').getBoundingClientRect().top + (innerWidth < innerHeight ? 46 : 30) : innerHeight - $('#act').getBoundingClientRect().top + 8; T.room = { top: Math.min(top, innerHeight * .3), bottom: Math.min(b, innerHeight * .42) } }
   async function cover(f) { const c = $('#stage'); c.style.opacity = 0; await new Promise(r => setTimeout(r, speed > 5 ? 0 : 200)); f(); c.style.opacity = '' }
   const table = s => cover(() => { mode('play'); say(''); fit(); T.build(seats(s)); setSeats(who, state) })
   async function restore(s) { S = s; gen++; quiet(); await table(s) }   // 中途接上：直接擺成現在的樣子
