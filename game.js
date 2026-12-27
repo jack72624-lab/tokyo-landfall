@@ -145,7 +145,7 @@ const Game = (() => {
         go.forEach(k => G.dice[k].face = pick(FACES)); G.left--;
         await view.roll(p, go);
         if (!G.left) break;
-        const more = p.ai || await view.askKeep(p);      // 玩家直接改 G.dice[k].keep，回傳 false＝不丟了
+        const more = p.ai || await view.askKeep(p);      // 玩家直接改 G.dice[k].keep，回傳 false＝不丟了；太久沒回會變成 p.ai，就由電腦挑
         if (p.ai) { think(p).forEach((k, i) => G.dice[i].keep = k); await view.keep(p); } else if (!more) break;
       }
 

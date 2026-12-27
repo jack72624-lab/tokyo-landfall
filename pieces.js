@@ -2,7 +2,7 @@
 import * as T from './vendor/three.js'
 
 export const INK = '#1d2440', PAPER = '#f1e6cf', RED = '#c5402b'
-const NUM = '"Dela Gothic One"', TXT = '"Noto Serif TC"'
+const NUM = '"Table Num"', TXT = '"Table Serif"'
 let aniso = 8
 export const setAniso = n => { aniso = n }
 
@@ -68,15 +68,17 @@ export function standee(im, tall, color) {
 /* 骰子：原木色、靛藍印刷。順序是 +x -x +y -y +z -z */
 export const FACES = ['1', '2', '3', 'energy', 'claw', 'heart']
 let dieMats
-function dieFace(k) {
+function dieFace(k, pale) {
   const [c, g] = canvas(256, 256); g.fillStyle = '#e2bd86'; g.fillRect(0, 0, 256, 256)
   for (let i = 0; i < 46; i++) { g.strokeStyle = `rgba(${130 + i % 5 * 9},84,38,${.05 + (i * 7 % 10) / 90})`; g.lineWidth = 1 + i % 3; g.beginPath(); const y = i * 5.7; g.moveTo(0, y); g.bezierCurveTo(80, y + Math.sin(i) * 7, 170, y - Math.cos(i * 1.7) * 7, 256, y + Math.sin(i * 2) * 4); g.stroke() }
-  g.fillStyle = INK
+  if (pale) g.globalAlpha = .26; g.fillStyle = INK
   if (k === 'energy') draw(g, 'bolt', 128, 128, 158, INK); else if (k === 'claw' || k === 'heart') draw(g, k, 128, k === 'heart' ? 134 : 128, 150, INK)
   else { g.font = `900 176px ${TXT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText({ 1: '一', 2: '二', 3: '三' }[k], 128, 134) }
   return new T.MeshPhysicalMaterial({ map: tex(c), roughness: .5, clearcoat: .2, clearcoatRoughness: .5 })
 }
-export function die(size = 1) { dieMats ??= FACES.map(dieFace); const m = new T.Mesh(new T.RoundedBoxGeometry(size, size, size, 5, size * .13), dieMats); m.castShadow = m.receiveShadow = true; return m }
+// 停下來之後只有朝上那面是深的，旁邊幾面變淡，一眼看得出丟到什麼；滾的時候六面都深
+export const dieSkin = up => { dieMats ??= [false, true].map(p => FACES.map(f => dieFace(f, p))); return FACES.map((f, i) => dieMats[up && f !== up ? 1 : 0][i]) }
+export function die(size = 1) { const m = new T.Mesh(new T.RoundedBoxGeometry(size, size, size, 5, size * .13), dieSkin()); m.castShadow = m.receiveShadow = true; return m }
 // 讓某一面朝上、字正對玩家的轉法；yaw 是再歪幾度
 export function faceQuat(k, yaw = 0) {
   const n = { 1: [1, 0, 0], 2: [-1, 0, 0], 3: [0, 1, 0], energy: [0, -1, 0], claw: [0, 0, 1], heart: [0, 0, -1] }[k], up = { 1: [0, 1, 0], 2: [0, 1, 0], 3: [0, 0, -1], energy: [0, 0, 1], claw: [0, 1, 0], heart: [0, 1, 0] }[k]
@@ -106,15 +108,15 @@ const wrap = (g, s, w) => { const out = ['']; for (const ch of s) { if (g.measur
 export function cardFace({ name, cost, text, keep, color }, art) {
   const [c, g] = canvas(CW, CH); g.fillStyle = PAPER; g.fillRect(0, 0, CW, CH)
   g.fillStyle = color; rr(g, 24, 24, CW - 48, CH - 48, 28); g.fill()
-  g.save(); rr(g, 42, 142, CW - 84, 366, 8); g.clip(); if (art) cover(g, art, 42, 142, CW - 84, 366); g.restore()
-  g.strokeStyle = INK; g.lineWidth = 5; rr(g, 42, 142, CW - 84, 366, 8); g.stroke()
+  g.save(); rr(g, 42, 142, CW - 84, 466, 8); g.clip(); if (art) cover(g, art, 42, 142, CW - 84, 466, .5, .3); g.restore()
+  g.strokeStyle = INK; g.lineWidth = 5; rr(g, 42, 142, CW - 84, 466, 8); g.stroke()
   g.fillStyle = PAPER; g.font = `900 78px ${TXT}`; while (g.measureText(name).width > CW - 212) g.font = `900 ${parseInt(g.font.slice(4)) - 3}px ${TXT}`; g.textBaseline = 'middle'; g.textAlign = 'left'; g.fillText(name, 50, 88)
   // 價錢畫在閃電上，跟桌上的能量同一個形狀
   g.beginPath(); g.arc(CW - 88, 88, 60, 0, 7); g.fillStyle = PAPER; g.fill(); g.beginPath(); g.arc(CW - 88, 88, 53, 0, 7); g.fillStyle = '#14724f'; g.fill(); draw(g, 'bolt', CW - 88, 88, 98, '#46c794')
   g.font = `62px ${NUM}`; g.textAlign = 'center'; g.lineWidth = 12; g.lineJoin = 'round'; g.strokeStyle = '#14724f'; g.strokeText(cost, CW - 88, 86); g.fillStyle = '#fff'; g.fillText(cost, CW - 88, 86)
-  g.fillStyle = PAPER; rr(g, 42, 526, CW - 84, CH - 568, 8); g.fill()
-  g.fillStyle = INK; g.textAlign = 'left'; g.font = `900 74px ${TXT}`; const L = wrap(g, text, CW - 124); L.forEach((l, i) => g.fillText(l, 62, 586 + i * 92))
-  g.font = `900 34px ${TXT}`; const t = keep ? '一直有效' : '用一次', w = g.measureText(t).width + 36; g.fillStyle = color; rr(g, CW - 58 - w, CH - 112, w, 54, 6); g.fill(); g.fillStyle = PAPER; g.fillText(t, CW - 40 - w, CH - 84)
+  g.fillStyle = PAPER; rr(g, 42, 624, CW - 84, CH - 666, 8); g.fill()
+  g.fillStyle = INK; g.textAlign = 'left'; g.font = `900 74px ${TXT}`; const L = wrap(g, text, CW - 124); L.forEach((l, i) => g.fillText(l, 62, 678 + i * 88))
+  g.font = `900 34px ${TXT}`; const t = keep ? '一直有效' : '用一次', w = g.measureText(t).width + 36; g.fillStyle = color; rr(g, CW - 58 - w, CH - 106, w, 50, 6); g.fill(); g.fillStyle = PAPER; g.fillText(t, CW - 40 - w, CH - 80)
   return tex(c)
 }
 let backTex

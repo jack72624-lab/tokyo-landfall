@@ -1,15 +1,11 @@
-<!DOCTYPE html><html lang="zh-Hant"><meta charset="UTF-8"><title>桌面樣品</title><link href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Noto+Serif+TC:wght@900&display=block" rel="stylesheet">
-<style>body{margin:0;background:#3a2a1d;font:900 1px "Noto Serif TC"}canvas{width:100vw;height:100vh;display:block}</style><canvas></canvas>
+<!DOCTYPE html><html lang="zh-Hant"><meta charset="UTF-8"><title>桌面樣品</title>
+<style>@font-face{font-family:"Table Serif";src:url(media/t/serif.woff2)}@font-face{font-family:"Table Num";src:url(media/t/num.woff2)}body{margin:0;background:#3a2a1d}canvas{width:100vw;height:100vh;display:block}</style><canvas></canvas>
+<script src="game.js"></script><script src="sound.js"></script><script>window.Game=Game;window.Sound=Sound</script>
 <script type="module">
 import { makeTable } from './table.js'
-import { img } from './pieces.js'
-const base = { 雷獸: ['#e0b13a', 3.5], 嵐鶴: ['#c5402b', 4.1], 熔岩: ['#d9713a', 4.1], 提燈: ['#3d8f8a', 4.1], 大鯰: ['#2f6f86', 3.4], 雪角: ['#8a6f9c', 4] }, mons = {}
-for (const k in base) try { mons[k] = { name: k, color: base[k][0], tall: base[k][1], im: await img('media/t/' + k + '.webp') } } catch { }
-const have = Object.keys(mons), pick = i => have[i % have.length]
-const sheet = await img('media/t/art1.jpg').catch(() => null)
 const q = new URLSearchParams(location.search), n = +q.get('n') || 6
-const seats = [[5, 9, 0, 6], [3, 10, 0, 2], [8, 6, 'tokyo', 4], [1, 10, 0, 0], [6, 7, 'bay', 7], [2, 8, 0, 3]].slice(0, n).map(([star, heart, at, energy], i) => ({ mon: pick(i), star, heart, at, energy }))
-window.t = await makeTable(document.querySelector('canvas'), { mons, seats, cards: [{ name: '鐵橋利爪', cost: 5, text: '你打人的時候，多打 1 點。', keep: true, color: '#c5402b', pic: 0 }, { name: '電廠早茶', cost: 4, text: '馬上拿 6 顆能量。', color: '#c08a1e', pic: 1 }, { name: '尾巴纏電車', cost: 3, text: '拿 2 分。', color: '#2f7f7a', pic: 2 }], art: sheet ? Object.fromEntries([...Array(8)].map((_, i) => [i, { im: crop(sheet, i) }])) : {} })
-function crop(s, i) { const c = document.createElement('canvas'), w = s.width / 4, h = s.height / 2, m = w * .035; c.width = w - m * 2; c.height = h - m * 2; c.getContext('2d').drawImage(s, i % 4 * w + m, (i / 4 | 0) * h + m, c.width, c.height, 0, 0, c.width, c.height); return c }
-t.frame(); document.title = 'ok'
+window.t = await makeTable(document.querySelector('canvas'), Game)
+const C = Object.keys(Game.CARD), P = [[5, 9, 6], [3, 10, 2], [8, 6, 4], [1, 10, 0], [6, 7, 12], [2, 8, 3]].slice(0, n).map(([score, hp, volt], i) => ({ i, mon: [0, 1, 2, 3, 4, 5][i], score, hp, volt, cards: C.slice(i * 2, i * 2 + [2, 1, 3, 0, 5, 1][i]), dead: false }))
+window.S = { P, tokyo: 2 % n, bay: n > 4 ? 4 : null, turn: 0, round: 1, left: 1, dice: ['1', '2', '3', 'energy', 'claw', 'heart'].map((face, i) => ({ face, keep: i === 2 || i === 4 })), shop: ['claw', 'tea', 'news'] }
+t.build(q.has('home') ? { mode: 'home', me: -1 } : { mode: 'play', me: 0, state: S }); document.title = 'ok'
 </script></html>

@@ -3,33 +3,42 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#07090c">
-<meta name="description" content="四隻巨獸搶一座東京。擲骰、出手、拿下城市，開個房間就能和朋友一起玩。">
+<meta name="theme-color" content="#3a2a1d">
+<meta name="description" content="六隻怪獸搶一座東京的桌遊。丟骰子、打對手、買卡片，2 到 6 人，開個房間就能和朋友玩。">
 <meta property="og:title" content="東京上陸">
-<meta property="og:description" content="四隻巨獸搶一座東京。點開就能玩。">
+<meta property="og:description" content="六隻怪獸搶一座東京，2 到 6 人，點開就能玩。">
 <meta property="og:type" content="website">
+<meta property="og:image" content="https://jack72624-lab.github.io/tokyo-landfall/media/t/share.jpg">
 <title>東京上陸</title>
-<link rel="icon" href="media/icon.png">
-<link rel="apple-touch-icon" href="media/icon.png">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@900&display=swap&text=東京上陸提燈雷獸熔岩大鯰踏進拿下最後一隻" rel="stylesheet">
+<link rel="icon" href="media/t/icon.png">
+<link rel="apple-touch-icon" href="media/t/icon.png">
+<link rel="preload" href="media/t/serif.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="style.css">
 </head>
 <body data-mode="load">
 <canvas id="stage" aria-hidden="true"></canvas>
 <div id="nums" aria-hidden="true"></div>
 <h1 id="title">東京上陸</h1>
+<i id="load" aria-hidden="true"></i>
 
 <nav id="bar">
   <button id="home" type="button" class="ico" aria-label="離開這局"><svg viewBox="0 0 24 24"><path d="M14.5 5.5 8 12l6.5 6.5"/></svg></button>
   <span></span>
   <button id="fast" type="button" class="ico" aria-label="快轉" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="m5 6.5 6.5 5.5L5 17.5zM13 6.5l6.5 5.5-6.5 5.5z"/></svg></button>
-  <button id="snd" type="button" class="ico" aria-label="聲音和畫面" aria-expanded="false" aria-controls="audio"><svg viewBox="0 0 24 24"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5zM15.5 9.2a4 4 0 0 1 0 5.6M18 6.6a7.6 7.6 0 0 1 0 10.8"/></svg></button>
+  <button id="snd" type="button" class="ico" aria-label="音量" aria-expanded="false" aria-controls="audio"><svg viewBox="0 0 24 24"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5zM15.5 9.2a4 4 0 0 1 0 5.6M18 6.6a7.6 7.6 0 0 1 0 10.8"/></svg></button>
   <button id="info" type="button" class="ico" aria-label="規則" aria-expanded="false" aria-controls="rule"><svg viewBox="0 0 24 24"><path d="M12 11v6M12 7.2v.1"/></svg></button>
 </nav>
 
 <div id="tags"></div>
+<p id="say" aria-live="polite"></p>
+<div id="buy"></div>
+
+<div id="act">
+  <i id="clock"></i>
+  <button id="sweep" type="button" class="btn line"></button>
+  <button id="main" type="button" class="btn"></button>
+  <button id="skip" type="button" class="btn line"></button>
+</div>
 
 <section id="lobby" aria-label="開局">
   <div id="room" hidden>
@@ -37,40 +46,23 @@
     <button id="copy" type="button" class="btn line"><svg viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg><span>複製邀請連結</span></button>
   </div>
   <p id="note" role="status"></p>
-  <div class="row"><button id="go" type="button" class="btn">開始</button><button id="friends" type="button" class="btn line">和朋友玩</button></div>
-</section>
-
-<section id="hud" aria-label="牌桌">
-  <div id="shop"></div>
-  <div id="table"><p id="say" aria-live="polite"></p><div id="dice"></div></div>
-  <div id="act">
-    <button id="main" type="button" class="btn">擲骰</button>
-    <button id="skip" type="button" class="btn line">就這樣</button>
-    <button id="yes" type="button" class="btn">讓位</button>
-    <button id="no" type="button" class="btn line">留下</button>
-    <i id="clock"></i>
+  <div class="row">
+    <div id="size" role="group" aria-label="幾隻怪獸"><button type="button" class="ico" aria-label="少一隻"><svg viewBox="0 0 24 24"><path d="M6 12h12"/></svg></button><output aria-live="polite"></output><button type="button" class="ico" aria-label="多一隻"><svg viewBox="0 0 24 24"><path d="M6 12h12M12 6v12"/></svg></button></div>
+    <button id="go" type="button" class="btn">開始</button><button id="friends" type="button" class="btn line">和朋友玩</button>
   </div>
 </section>
-
-<div id="film" aria-hidden="true"><video muted playsinline preload="auto" tabindex="-1"></video><p></p><svg viewBox="0 0 24 24"><path d="m6 6 7 6-7 6zM16 6v12"/></svg></div>
 
 <section id="end" aria-label="結果"><h2></h2><p></p><div class="row"><span id="hold" hidden>等房主再開一局</span><button id="replay" type="button" class="btn">再來一局</button><button id="swap" type="button" class="btn line">換怪獸</button></div></section>
 
 <div id="rule" class="tip" role="dialog" aria-label="規則"></div>
-<div id="audio" class="tip" role="dialog" aria-label="聲音和畫面">
-  <label class="vol">音量<input type="range" id="vol" min="0" max="100"></label>
-  <button type="button" data-set="music" class="sw">配樂</button><button type="button" data-set="rain" class="sw">雨聲</button><button type="button" data-set="live" class="sw">畫面動態</button>
-</div>
-<div id="card" class="tip" role="dialog" aria-label="怪獸狀態"></div>
+<div id="audio" class="tip" role="dialog" aria-label="音量"><label>音量<input type="range" id="vol" min="0" max="100"></label></div>
 <div id="away" role="status"><span></span><button type="button" class="btn">換我玩</button></div>
 <div id="ask" role="alertdialog" aria-modal="true" aria-labelledby="askt"><p id="askt"></p><div class="row"><button type="button" class="btn">離開</button><button type="button" class="btn line">繼續玩</button></div></div>
 
 <script src="vendor/peerjs.min.js" defer></script>
 <script src="game.js" defer></script>
-<script src="stage.js" defer></script>
 <script src="sound.js" defer></script>
-<script src="ui.js" defer></script>
 <script src="net.js" defer></script>
-<script src="main.js" defer></script>
+<script src="main.js" type="module"></script>
 </body>
 </html>
