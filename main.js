@@ -107,7 +107,7 @@ $('#go').onclick = () => Room.status.bad ? Room.retry() : Room.role === 'host' ?
 $('#friends').onclick = () => Room.status.bad ? leave() : Room.open()
 $('#replay').onclick = async () => { await clear(); Room.role ? Room.start() : solo() }
 $('#swap').onclick = () => Room.role ? Room.lobby() : home()
-$('#home').onclick = () => { if (body.dataset.mode === 'end' && !Room.role || Room.status.bad) return leave(); sure(Room.role === 'host' ? '離開的話，房間會關掉' : Room.role ? '離開這個房間？' : '離開的話，這局不會留著', leave) }
+$('#home').onclick = () => { if (body.dataset.mode === 'end' && !Room.role || Room.status.bad || body.dataset.mode === 'home' && Room.people < 2) return leave(); sure(Room.role === 'host' ? '離開的話，房間會關掉' : Room.role ? '離開這個房間？' : '離開的話，這局不會留著', leave) }
 $('#fast').onclick = () => { quick = !UI.fast; UI.fast = quick }
 $('#copy').onclick = async e => { const t = e.currentTarget.querySelector('span'); let ok = true; try { await navigator.clipboard.writeText(Room.code) } catch { ok = false } if (!ok) { const i = Object.assign(document.createElement('input'), { value: Room.code }); body.append(i); i.select(); ok = document.execCommand('copy'); i.remove() } t.textContent = ok ? '已複製' : '沒複製到'; clearTimeout(t.t); t.t = setTimeout(() => t.textContent = '房號', 1800) }
 // 房號：小寫、全形、整句貼上（「房號 K7M3」）都收成四碼。注音還在選字時先不動它

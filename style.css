@@ -31,7 +31,7 @@ svg[class^=i-]{width:1em;height:1em;fill:currentColor;stroke:none;vertical-align
 #bar{position:fixed;z-index:6;top:var(--top);left:var(--pad);right:var(--pad);display:flex;gap:10px;pointer-events:none}
 #bar button{pointer-events:auto}#bar span{flex:1}
 #home,#fast{display:none}
-[data-mode=play] #home,[data-mode=end] #home{display:grid}
+[data-mode=play] #home,[data-mode=end] #home,[data-room=on] #home{display:grid}
 [data-mode=play] #fast{display:grid}[data-room=on] #fast{display:none}
 [data-mode=load] #bar{visibility:hidden}
 
@@ -130,6 +130,7 @@ body:not([data-mode=play]) #act{visibility:hidden}
 @media(max-aspect-ratio:95/100) and (max-height:720px){
   #title{top:calc(var(--top) + 1px);left:var(--pad);text-align:left;text-indent:0;font-size:36px;letter-spacing:.06em;-webkit-text-stroke-width:6px}
   [data-mode=load] #title{left:0;text-align:center}
+  [data-mode=home][data-room=on] #title{left:calc(var(--pad) + 56px)}
 }
 /* 橫拿手機：高度很少 */
 @media(max-height:480px) and (min-aspect-ratio:95/100){
@@ -141,9 +142,14 @@ body:not([data-mode=play]) #act{visibility:hidden}
   #end{padding:12px 18px 16px}#end h2{font-size:24px}#end p{margin:2px 0 10px}
 }
 /* 橫拿手機：兩排併成一排，不然會蓋到怪獸的名牌 */
-@media(max-height:480px) and (min-width:660px){
+@media(max-height:480px) and (min-width:560px){
   #lobby{grid-template-columns:auto auto;justify-content:center;align-items:center;column-gap:10px}#lobby #note{grid-column:1/-1;order:-1}
   #lobby .row,#room{flex-wrap:nowrap;gap:10px}#copy{gap:6px}#lobby .row:only-child{grid-column:1/-1}#lobby .btn{padding:0 13px}#name{width:5em}#size .ico{width:34px;height:34px}
+}
+/* 橫拿的小手機：同一排，每塊再窄一點 */
+@media(max-height:480px) and (min-width:560px) and (max-width:659px){
+  #lobby{column-gap:8px}#lobby .row,#room,#join{gap:8px}#lobby .btn{padding:0 10px;font-size:15px}#lobby label{padding-left:10px;gap:6px;font-size:14px}
+  #size{gap:4px}#size .ico{width:30px;height:30px}#size output{min-width:4.2em;font-size:15px}#name{width:4.4em;font-size:15px}#code{width:4.8em;font-size:17px}#copy span{min-width:0;font-size:14px}#copy b{font-size:20px}#copy svg{width:16px;height:16px}
 }
 @media(prefers-reduced-motion:reduce){*,::before,::after{animation-duration:.01ms!important;transition-duration:.01ms!important}.btn[aria-busy=true]::after{animation-duration:1.6s!important}}
 
