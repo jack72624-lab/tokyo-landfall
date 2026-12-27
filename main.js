@@ -56,11 +56,12 @@ function pick(i, loud = true) { if (me === i) return; me = i; if (T.mode === 'ho
 let tall = 0
 function paint() {
   const r = Room.role, st = Room.status, go = $('#go'), fr = $('#friends'), note = $('#note'), n = Room.size || size, low = Math.max(RULE.seats[0], Room.people || 1)
-  body.dataset.room = r ? 'on' : ''; $('#room').hidden = !Room.ready; UI.tags.forEach((t, i) => { t.e.classList.toggle('now', i === me); t.e.setAttribute('aria-pressed', i === me) })
+  const lostIt = r === 'guest' && !!st.bad   // 進不去：房號那格留著，改了再按加入
+  body.dataset.room = r ? 'on' : ''; $('#room').hidden = !Room.ready; $('#copy b').textContent = Room.code; $('#join').hidden = !!r && !lostIt; if (lostIt && !codeBox.value) { codeBox.value = Room.code; codeOk() } UI.tags.forEach((t, i) => { t.e.classList.toggle('now', i === me); t.e.setAttribute('aria-pressed', i === me) })
   note.classList.toggle('bad', !!st.bad); note.textContent = st.text ?? (me < 0 ? '挑一隻怪獸' : `你是${MON[me].name}，對 ${n - 1} 隻電腦`)
   const [less, out, more] = $('#size').children; out.textContent = `${n} 隻怪獸`; less.disabled = n <= low; more.disabled = n >= RULE.seats[1]; $('#size').hidden = r === 'guest' || !!st.bad || !!st.busy
-  go.textContent = st.bad ? '再試一次' : r === 'guest' ? '等房主開始' : '開始'; go.disabled = !st.bad && (r === 'guest' || !!st.busy || me < 0); go.setAttribute('aria-busy', !!st.busy)
-  fr.textContent = st.bad ? '自己玩' : '和朋友玩'; fr.hidden = !!r && !st.bad; $('#replay').hidden = $('#swap').hidden = !($('#hold').hidden = r !== 'guest')
+  go.textContent = st.bad ? '再試一次' : r === 'guest' ? '等房主開始' : '開始'; go.disabled = !st.bad && (r === 'guest' || !!st.busy || me < 0); go.setAttribute('aria-busy', !!st.busy); go.hidden = lostIt
+  fr.textContent = st.bad ? '自己玩' : '開房間'; fr.hidden = !!r && !st.bad; $('#replay').hidden = $('#swap').hidden = !($('#hold').hidden = r !== 'guest')
   const h = $('#lobby').offsetHeight; if (h !== tall && T?.mode === 'home') { tall = h; UI.fit(); T.fitCam(); T.draw() }
 }
 function setSize(n) { size = clampSize(n); store('size', size); Room.role === 'host' ? Room.resize() : paint() }
@@ -108,7 +109,12 @@ $('#replay').onclick = async () => { await clear(); Room.role ? Room.start() : s
 $('#swap').onclick = () => Room.role ? Room.lobby() : home()
 $('#home').onclick = () => { if (body.dataset.mode === 'end' && !Room.role || Room.status.bad) return leave(); sure(Room.role === 'host' ? '離開的話，房間會關掉' : Room.role ? '離開這個房間？' : '離開的話，這局不會留著', leave) }
 $('#fast').onclick = () => { quick = !UI.fast; UI.fast = quick }
-$('#copy').onclick = async e => { const t = e.currentTarget.querySelector('span'), was = '複製邀請連結'; let ok = true; try { await navigator.clipboard.writeText(Room.link) } catch { ok = false } if (!ok) { const i = Object.assign(document.createElement('input'), { value: Room.link }); body.append(i); i.select(); ok = document.execCommand('copy'); i.remove() } t.textContent = ok ? '複製好了' : '複製網址列那串'; clearTimeout(t.t); t.t = setTimeout(() => t.textContent = was, 2200) }
+$('#copy').onclick = async e => { const t = e.currentTarget.querySelector('span'); let ok = true; try { await navigator.clipboard.writeText(Room.code) } catch { ok = false } if (!ok) { const i = Object.assign(document.createElement('input'), { value: Room.code }); body.append(i); i.select(); ok = document.execCommand('copy'); i.remove() } t.textContent = ok ? '已複製' : '沒複製到'; clearTimeout(t.t); t.t = setTimeout(() => t.textContent = '房號', 1800) }
+// 房號：小寫、全形、整句貼上（「房號 K7M3」）都收成四碼。注音還在選字時先不動它
+const codeBox = $('#code'), codeOk = () => { $('#join button').disabled = codeBox.value.length < 4 }
+const tidy = e => { if (e?.isComposing) return; const v = codeBox.value.normalize('NFKC').toUpperCase().replace(/[^2-9A-Z]/g, '').slice(0, 4); if (v !== codeBox.value) codeBox.value = v; codeOk() }
+codeBox.oninput = tidy; codeBox.addEventListener('compositionend', () => tidy())
+$('#join').onsubmit = e => { e.preventDefault(); tidy(); if (codeBox.value.length < 4) return; codeBox.blur(); Room.enter(codeBox.value) }
 const nameBox = $('#name'); nameBox.value = store('name') || ''; nameBox.oninput = () => { store('name', nameBox.value); Room.rename(nameBox.value) }
 
 // 滑鼠點完把焦點放掉，空白鍵才會是「丟骰子」；用 Tab 走過來的不動它
@@ -135,7 +141,6 @@ try {
   Sound.load(); T = await makeTable(stage, { MON, CARD, load: p => $('#load').style.setProperty('--p', p) }); UI = window.UI = makeUI(T); UI.tags.forEach((t, i) => t.e.onclick = () => choose(i))
   UI.onHome = () => { shown = -1; stand(true) }; new ResizeObserver(() => UI.resized()).observe(stage); T.resized()
   if (q.has('fast')) $('#fast').click()
-  const code = location.hash.slice(1).toUpperCase()
-  if (auto) { me = +q.get('you') || 0; UI.fit(); solo() } else { if (q.has('you')) me = Math.min(MON.length - 1, +q.get('you') || 0); await home(); if (/^[2-9A-Z]{6}$/.test(code)) Room.enter(code) }
+  if (location.hash) history.replaceState(null, '', location.pathname + location.search)   // 舊的邀請連結：尾巴拿掉，當一般首頁開
+  if (auto) { me = +q.get('you') || 0; UI.fit(); solo() } else { if (q.has('you')) me = Math.min(MON.length - 1, +q.get('you') || 0); await home(); Room.resume() }
 } catch (e) { console.error(e); $('#title').textContent = '打不開'; banner(/WebGL/i.test(e.message) ? '這個瀏覽器畫不出 3D 桌子，換 Chrome 或 Safari 打開' : '圖沒載到，檢查網路再試', '再試一次', () => location.reload()) }
-addEventListener('hashchange', () => { if (location.hash.slice(1).toUpperCase() !== Room.code) location.reload() })

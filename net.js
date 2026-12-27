@@ -1,5 +1,6 @@
 /* 開房間。沒有自己的伺服器：房主那台瀏覽器跑規則，朋友的瀏覽器直接連過來，只負責演和回答。
    PeerJS 的免費伺服器只幫忙牽線（用房號找到房主），牽好之後兩邊直接講。
+   房號四碼，朋友在首頁自己打；網址不帶房號。這個分頁在哪一間記在 sessionStorage，重新整理才回得去。
    外面傳來的東西一律先檢查再用；名字只當文字放。 */
 const Room = (() => {
   const { MON, CARD, FACES, RULE } = Game, PRE = 'tokyo-landfall-', ABC = '23456789ABCDEFGHJKMNPQRSTUVWXYZ', SEATS = RULE.seats[1], ASKS = ['roll', 'keep', 'yield', 'enter', 'shop'];
@@ -31,11 +32,11 @@ const Room = (() => {
     size = Math.max(size, P.length, RULE.seats[0]); const o = owner(), left = P.filter(p => p.mon < 0).length; P.forEach(p => p.c && send(p.c, { t: 'room', owner: o, me: p.mon, n: P.length, left, size }));
     UI.setOwner(o); lobbyText(P.length, left, P[0].mon);
   }
-  function lobbyText(n, left, me) { say(me < 0 ? '挑一隻怪獸' : n < 2 ? '把連結傳給朋友，空位由電腦補' : left ? `${n} 個人，還有 ${left} 個沒挑怪獸` : size > n ? `${n} 個人都好了，再加 ${size - n} 隻電腦` : `${n} 個人都好了`); }
+  function lobbyText(n, left, me) { say(me < 0 ? '挑一隻怪獸' : n < 2 ? '把房號告訴朋友，空位由電腦補' : left ? `${n} 個人，還有 ${left} 個沒挑怪獸` : size > n ? `${n} 個人都好了，再加 ${size - n} 隻電腦` : `${n} 個人都好了`); }
   function open(old) {
     role = 'host'; ready = false; phase = 'lobby'; let tries = 0; size ||= App.size; if (!P.length) P = [{ token: '', name: clean(App.store('name') || ''), mon: App.me, seat: -1, on: true, c: null }]; if (!window.Peer) return say(OLD, { bad: true });
-    const go = () => { code = old || random(6); make(PRE + code, {
-      open() { ready = true; ss('host', code); history.replaceState(null, '', '#' + code); tell(); },
+    const go = () => { code = old || random(4); make(PRE + code, {
+      open() { ready = true; ss('host', code); tell(); },
       connection: greet,
       error(t) { if (t === 'unavailable-id' && !ready) { if (++tries > 3) old = ''; setTimeout(() => role === 'host' && !ready && go(), old ? 2000 : 50); } else if (t === 'browser-incompatible') say(OLD, { bad: true }); else if (!ready && t !== 'peer-unavailable') { gen++; say(DOWN, { bad: true }); } },
       beat(slept) { P.forEach(p => { if (!p.c) return; if (slept) p.seen = now(); if (now() - p.seen > DEAD) { const c = p.c; lost(p); c.close(); } else send(p.c, { t: 'ping' }); }); },
@@ -54,7 +55,7 @@ const Room = (() => {
   function seat(d, c) {
     let p = P.find(x => x.token === d.token);
     if (p) { const was = p.c; p.c = null; clearTimeout(p.gone); if (was) { send(was, { t: 'moved' }); setTimeout(() => was.close(), 500); } } else { if (P.length >= SEATS) return null; p = { token: d.token, name: '', mon: -1, seat: -1 }; P.push(p); }
-    Object.assign(p, { c, on: true, seen: now(), name: clean(d.name) });
+    Object.assign(p, { c, on: true, seen: now(), name: clean(d.name) }); if (phase === 'lobby' && p.mon < 0 && int(d.mon, 0, MON.length - 1) && !taken(d.mon)) p.mon = d.mon;   // 進來前就挑好的，沒人選就給他
     if (phase !== 'lobby') { p.dropped = false; send(c, { t: 'snap', s: last, who: names, st: states(), me: p.seat }); const x = seatOf(p); if (x) x.ai = false; if (final) send(c, { t: 'ev', ev: final }); else if (wait?.p === p) put(wait); }
     tell(); return p;
   }
@@ -100,14 +101,14 @@ const Room = (() => {
     if (ss('host') === c) return open(c);   // 房主自己重新整理：用同一個房號再開
     role = 'guest'; code = c; ready = joined = false; line = []; limbo = false; if (!window.Peer) return say(OLD, { bad: true }); say('進房間中', { busy: true });
     make('', { open() { if (!link?.open) dial(); }, error(t) { if (t === 'browser-incompatible') return fail(OLD); if (link?.open) return;   // 只是牽線的伺服器斷了，跟房主還連著
-      if (t === 'peer-unavailable') return joined ? redial() : fail('這個房間不在了，請房主再開一個'); if (!joined) fail(DOWN); else redial(); },
+      if (t === 'peer-unavailable') { if (joined) return redial(); ss('room', ''); return fail(`找不到 ${code} 這間，對一下房號`); } if (!joined) fail(DOWN); else redial(); },
       beat(slept) { if (slept) seen = now(); if (!joined) return; send(link, { t: 'ping' }); if (link?.open && now() - seen > DEAD) { const l = link; link = null; l.close(); redial(); } } });
   }
   function fail(text) { gen++; peer?.destroy(); peer = null; clearInterval(beat); clearTimeout(dialing); ready = false; say(text, { bad: true }); }
   function dial() {
     if (peer.disconnected) return redial(); const g = gen, l = link = peer.connect(PRE + code, { reliable: true, serialization: 'json' }), mine = f => (...a) => { if (g === gen && link === l) f(...a); };
     clearTimeout(dialing); dialing = setTimeout(mine(() => { if (l.open) return; l.close(); joined ? redial() : fail('連不到房主，兩邊換個網路再試'); }), 14000);
-    l.on('open', mine(() => { clearTimeout(dialing); seen = now(); send(l, { t: 'hi', token: token(), name: clean(App.store('name') || '') }); })); l.on('data', mine(d => { seen = now(); since = 0; if (limbo) { limbo = false; App.banner(''); } hearHost(d); })); l.on('close', mine(redial)); l.on('error', mine(redial));
+    l.on('open', mine(() => { clearTimeout(dialing); seen = now(); send(l, { t: 'hi', token: token(), name: clean(App.store('name') || ''), mon: App.me }); })); l.on('data', mine(d => { seen = now(); since = 0; if (limbo) { limbo = false; App.banner(''); } hearHost(d); })); l.on('close', mine(redial)); l.on('error', mine(redial));
   }
   // 斷了就一直試著接回來，試太久才放棄
   function redial() {
@@ -133,6 +134,7 @@ const Room = (() => {
   function hearHost(d) {
     if (!d || typeof d !== 'object') return; const seatNo = () => who(d.me) ? d.me : -1;   // 大廳的 me 是挑了哪隻怪獸，開局後的 me 是坐第幾位；-1＝這局只看
     if (d.t === 'full') return joined ? over('位子被別人坐走了') : fail('房間滿了，等有人離開再試'); if (d.t === 'moved') { over('你在另一個分頁打開了這個房間'); return; } if (d.t === 'end') { over('房主把房間關了'); return; }
+    if (['room', 'start', 'snap'].includes(d.t)) ss('room', code);   // 真的進去了才記，打錯的房號不記
     if (d.t === 'room') {
       const top = RULE.seats[1], n = int(d.n, 1, top) ? d.n : 1, left = int(d.left, 0, top) ? d.left : 0, all = int(d.size, ...RULE.seats) ? d.size : top, me = int(d.me, 0, MON.length - 1) ? d.me : -1, o = texts(d.owner, MON.length, MON.length) || MON.map(() => '');
       joined = ready = true; phase = 'lobby'; names = []; size = all; line = [async () => { if (document.body.dataset.mode !== 'home') await App.home(); App.banner(''); App.pick(me, me !== App.me); UI.setOwner(o); lobbyText(n, left, me); }];
@@ -153,16 +155,16 @@ const Room = (() => {
 
   function leave() {
     if (role === 'host') cast({ t: 'end' }); else send(link, { t: 'bye' }); const old = peer; gen++; peer = null; setTimeout(() => old?.destroy(), 400);
-    clearInterval(beat); clearTimeout(dialing); if (wait) { clearTimeout(wait.t); wait = null; } P.forEach(p => clearTimeout(p.gone)); if (role === 'host') ss('host', ''); role = code = ''; ready = joined = limbo = false; status = {}; P = []; names = []; size = 0; line = []; since = 0; phase = 'lobby'; history.replaceState(null, '', location.pathname + location.search);
+    clearInterval(beat); clearTimeout(dialing); if (wait) { clearTimeout(wait.t); wait = null; } P.forEach(p => clearTimeout(p.gone)); ss('host', ''); ss('room', ''); role = code = ''; ready = joined = limbo = false; status = {}; P = []; names = []; size = 0; line = []; since = 0; phase = 'lobby';
   }
   addEventListener('beforeunload', e => { if (role === 'host' && P.length > 1) e.preventDefault(); });
   addEventListener('pagehide', e => { if (!e.persisted && role === 'guest') send(link, { t: 'ping' }); });
 
   return {
-    open: () => open(), enter, start, lobby, leave, retry() { role === 'host' ? open() : enter(code); },
+    open: () => open(), enter, resume() { const c = ss('host') || ss('room'); if (c) enter(c); }, start, lobby, leave, retry() { role === 'host' ? open() : enter(code); },
     pick(i) { if (role === 'host') { if (taken(i)) return; P[0].mon = i; App.pick(i); tell(); } else if (!UI.owner[i]) send(link, { t: 'pick', i }); },
     rename(n) { if (role === 'host') { P[0].name = clean(n); tell(); } else send(link, { t: 'name', name: clean(n) }); },
     resize() { size = App.size; tell(); }, get size() { return size; }, get people() { return P.length; },
-    get role() { return role; }, get ready() { return ready; }, get status() { return status; }, get link() { return location.origin + location.pathname + '#' + code; }, get code() { return code; },
+    get role() { return role; }, get ready() { return ready; }, get status() { return status; }, get code() { return code; },
   };
 })();

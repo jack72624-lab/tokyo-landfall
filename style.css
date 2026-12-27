@@ -59,8 +59,10 @@ body:not([data-mode=home]) #lobby{opacity:0;visibility:hidden}
 #size .ico{width:40px;height:40px;box-shadow:none;background:#e3d4b2}#size .ico:active:not(:disabled){transform:scale(.92)}
 @media(hover:hover){#size .ico:hover:not(:disabled){background:#d8c69c}}
 #size output{min-width:4.6em;text-align:center;font:900 18px/1 "Table Serif",serif}
-#room{display:flex;gap:14px;align-items:center;justify-content:center;flex-wrap:wrap}
-#room label{display:flex;align-items:center;gap:10px;background:var(--paper);border-radius:7px;padding:0 6px 0 14px;min-height:48px;box-shadow:0 4px 0 var(--edge),0 9px 16px rgba(29,16,6,.4);font:600 15px/1 "PingFang TC",sans-serif}
+#room,#join{display:flex;gap:14px;align-items:center;justify-content:center;flex-wrap:wrap}
+#room label,#join label{display:flex;align-items:center;gap:10px;background:var(--paper);border-radius:7px;padding:0 6px 0 14px;min-height:48px;box-shadow:0 4px 0 var(--edge),0 9px 16px rgba(29,16,6,.4);font:600 15px/1 "PingFang TC",sans-serif}
+#copy{padding:0 16px}#copy span{min-width:3em;font:600 15px/1 "PingFang TC",sans-serif;letter-spacing:0}#copy b{font-size:26px;letter-spacing:.14em}#copy svg{width:20px;height:20px}
+#join{flex-wrap:nowrap}#code{width:5.6em;height:38px;border:0;border-radius:4px;background:#fffaf0;padding:0 10px;font:900 20px/1 "Table Serif","PingFang TC",serif;letter-spacing:.14em;text-transform:uppercase;user-select:text;-webkit-user-select:text}
 #name{width:8.5em;height:38px;border:0;border-radius:4px;background:#fffaf0;padding:0 10px;font:600 17px/1 "PingFang TC",sans-serif;user-select:text;-webkit-user-select:text}
 
 /* 玩的時候 */
@@ -122,7 +124,7 @@ body:not([data-mode=play]) #act{visibility:hidden}
   #act{gap:10px}#act .btn{min-width:0;padding:0 17px;font-size:18px}
   .buy{font-size:16px;min-height:44px}
   #end h2{font-size:28px}
-  #lobby .row{gap:12px}
+  #lobby .row{gap:10px}#lobby .row .btn{padding:0 14px;font-size:17px}#size output{min-width:4.2em;font-size:16px}
 }
 /* 矮的直拿手機：標題跟按鈕擠同一排，把高度讓給怪獸 */
 @media(max-aspect-ratio:95/100) and (max-height:720px){
@@ -137,6 +139,11 @@ body:not([data-mode=play]) #act{visibility:hidden}
   #lobby{gap:8px;bottom:var(--bot)}#note{font-size:14px;padding:3px 12px}
   .tag{padding:3px 9px 4px}.tag b{font-size:14px}
   #end{padding:12px 18px 16px}#end h2{font-size:24px}#end p{margin:2px 0 10px}
+}
+/* 橫拿手機：兩排併成一排，不然會蓋到怪獸的名牌 */
+@media(max-height:480px) and (min-width:660px){
+  #lobby{grid-template-columns:auto auto;justify-content:center;align-items:center;column-gap:10px}#lobby #note{grid-column:1/-1;order:-1}
+  #lobby .row,#room{flex-wrap:nowrap;gap:10px}#copy{gap:6px}#lobby .row:only-child{grid-column:1/-1}#lobby .btn{padding:0 13px}#name{width:5em}#size .ico{width:34px;height:34px}
 }
 @media(prefers-reduced-motion:reduce){*,::before,::after{animation-duration:.01ms!important;transition-duration:.01ms!important}.btn[aria-busy=true]::after{animation-duration:1.6s!important}}
 
