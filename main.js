@@ -84,9 +84,12 @@ $('#rule').innerHTML = `<h3>怎麼贏</h3><ul><li>先拿到 ${RULE.goal} 分，�
   <h3>卡片</h3><ul><li>三張攤開，能量夠就能買</li><li>花 ${RULE.sweep} 能量，換三張新的</li><li>整回合沒買，拿 ${RULE.idle} 能量</li><li>點桌上任何一張都能放大看，點板子看他買了哪些</li></ul>
   <h3 class="key">鍵盤</h3><ul class="key"><li><kbd>1</kbd>到<kbd>7</kbd>留骰子、買卡片</li><li><kbd>空白鍵</kbd>丟骰子</li><li><kbd>Enter</kbd>就這樣</li></ul>`
 bubble($('#info'), $('#rule')); bubble($('#snd'), $('#audio'))
-const vol = $('#vol'), slide = () => vol.style.setProperty('--v', vol.value + '%'); vol.value = Sound.save.vol; slide(); vol.oninput = () => { Sound.vol = +vol.value; slide() }; vol.onchange = () => Sound.play('chip')
-const band = $('#music'); band.checked = Sound.save.music; band.onchange = () => { Sound.music = band.checked }
-const sfx = $('#sfx'); sfx.checked = Sound.save.on; sfx.onchange = () => { Sound.on = sfx.checked; Sound.play('chip') }
+// 音樂、音效各一條音量加一個開關。關著的時候拉音量＝想聽，順手打開
+function mixer(bar, sw, vol, on, done) {
+  const show = () => { bar.style.setProperty('--v', bar.value + '%'); bar.classList.toggle('off', !sw.checked) }; bar.value = Sound.save[vol]; sw.checked = Sound.save[on]; show()
+  bar.oninput = () => { Sound[vol] = +bar.value; if (!sw.checked) { sw.checked = true; Sound[on] = true } show() }; sw.onchange = () => { Sound[on] = sw.checked; show(); done?.() }; if (done) bar.onchange = done
+}
+mixer($('#tune'), $('#music'), 'tune', 'music'); mixer($('#vol'), $('#sfx'), 'vol', 'on', () => Sound.play('chip'))
 
 /* ---- 桌子：手指和滑鼠 ---- */
 const choose = i => { if (body.dataset.mode !== 'home' || Room.status.busy || Room.status.bad) return; Room.role ? Room.pick(i) : pick(i) }, stage = $('#stage')
