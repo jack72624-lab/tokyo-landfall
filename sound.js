@@ -5,7 +5,7 @@ const Sound = (() => {
   const AT = {"boom":[[0.42,0.95]],"hit":[[1.49,0.33],[1.94,0.297]],"fall":[[2.357,1.1]],"die":[[3.577,0.059],[3.756,0.061],[3.937,0.057],[4.114,0.058]],"shake":[[4.292,0.6]],"throw":[[5.012,0.21],[5.342,0.152]],"tick":[[5.614,0.054]],"tock":[[5.787,0.067]],"chip":[[5.974,0.065],[6.159,0.04],[6.32,0.12]],"fan":[[6.56,0.683]],"slide":[[7.363,0.089],[7.572,0.169],[7.861,0.316]],"place":[[8.297,0.149],[8.566,0.218]],"whoosh":[[8.904,0.36]],"turn":[[9.384,0.63]],"note":[[10.134,0.55],[10.804,0.55],[11.474,0.55],[12.144,0.55],[12.814,0.55],[13.484,0.55]],"pluck":[[14.154,0.5],[14.774,0.5],[15.394,0.5],[16.014,0.5],[16.634,0.5],[17.254,0.5]],"buy":[[17.874,0.81]],"miss":[[18.804,0.79]],"win":[[19.714,2.5]]};
   const MARK = .1, save = { vol: 80, on: true, music: true }; try { Object.assign(save, JSON.parse(localStorage.getItem('tokyo-landfall-sfx') || '{}')); } catch { }
   const keep = () => { try { localStorage.setItem('tokyo-landfall-sfx', JSON.stringify(save)); } catch { } }, level = () => (save.vol / 100) ** 2 * 1.4;
-  const FROM = 9.15, TO = 137.169841, QUIET = .32;   // 配樂從頭播，播到 TO 接回 FROM 一直繞（檔尾多接了半秒）；QUIET＝配樂比音效小聲多少
+  const FROM = 24.520000, TO = 112.645351, QUIET = .32;   // 配樂從頭播，播到 TO 接回 FROM 一直繞（檔尾多接了半秒）；QUIET＝配樂比音效小聲多少
   let ac, master, sfx, buf, raw, busy, off = 0, last = {}, band, tune, song;
   const load = () => raw ??= fetch('media/t/sfx2.mp3').then(r => { if (!r.ok) throw Error(r.status); return r.arrayBuffer(); }).catch(() => { raw = null; });
   function open() {
