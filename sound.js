@@ -2,14 +2,14 @@
    配樂是 media/t/music.mp3（工作單 附件/配樂.py 做的），另外抓，抓不到也不影響音效。
    瀏覽器規定要先按過一下才能出聲，所以第一次按任何地方時呼叫 wake()。 */
 const Sound = (() => {
-  const AT = {"boom":[[0.42,0.95]],"hit":[[1.49,0.33],[1.94,0.297]],"fall":[[2.357,0.704]],"die":[[3.181,0.059],[3.36,0.061],[3.541,0.057],[3.718,0.058]],"shake":[[3.895,0.6]],"throw":[[4.615,0.21],[4.946,0.152]],"tick":[[5.217,0.054]],"tock":[[5.391,0.067]],"chip":[[5.578,0.065],[5.763,0.04],[5.923,0.12]],"fan":[[6.163,0.683]],"slide":[[6.967,0.089],[7.175,0.169],[7.465,0.316]],"place":[[7.901,0.149],[8.169,0.218]],"whoosh":[[8.508,0.36]],"turn":[[8.988,0.63]],"note":[[9.738,0.55],[10.408,0.55],[11.078,0.55],[11.748,0.55],[12.418,0.55],[13.088,0.55]],"pluck":[[13.758,0.5],[14.378,0.5],[14.998,0.5],[15.618,0.5],[16.238,0.5],[16.858,0.5]],"buy":[[17.478,0.81]],"miss":[[18.408,0.74]],"win":[[19.268,2.5]]};
+  const AT = {"boom":[[0.42,0.95]],"hit":[[1.49,0.33],[1.94,0.297]],"fall":[[2.357,1.1]],"die":[[3.577,0.059],[3.756,0.061],[3.937,0.057],[4.114,0.058]],"shake":[[4.292,0.6]],"throw":[[5.012,0.21],[5.342,0.152]],"tick":[[5.614,0.054]],"tock":[[5.787,0.067]],"chip":[[5.974,0.065],[6.159,0.04],[6.32,0.12]],"fan":[[6.56,0.683]],"slide":[[7.363,0.089],[7.572,0.169],[7.861,0.316]],"place":[[8.297,0.149],[8.566,0.218]],"whoosh":[[8.904,0.36]],"turn":[[9.384,0.63]],"note":[[10.134,0.55],[10.804,0.55],[11.474,0.55],[12.144,0.55],[12.814,0.55],[13.484,0.55]],"pluck":[[14.154,0.5],[14.774,0.5],[15.394,0.5],[16.014,0.5],[16.634,0.5],[17.254,0.5]],"buy":[[17.874,0.81]],"miss":[[18.804,0.79]],"win":[[19.714,2.5]]};
   const MARK = .1, save = { vol: 80, on: true, music: true }; try { Object.assign(save, JSON.parse(localStorage.getItem('tokyo-landfall-sfx') || '{}')); } catch { }
-  const keep = () => { try { localStorage.setItem('tokyo-landfall-sfx', JSON.stringify(save)); } catch { } }, level = () => save.on ? (save.vol / 100) ** 2 * 1.4 : 0;
-  const LOOP = 32, PAD = .5, QUIET = .32;   // 配樂檔頭尾各多接半秒，只在中間 32 秒繞；QUIET＝配樂比音效小聲多少
-  let ac, master, buf, raw, busy, off = 0, last = {}, band, tune, song;
+  const keep = () => { try { localStorage.setItem('tokyo-landfall-sfx', JSON.stringify(save)); } catch { } }, level = () => (save.vol / 100) ** 2 * 1.4;
+  const FROM = 9.15, TO = 137.169841, QUIET = .32;   // 配樂從頭播，播到 TO 接回 FROM 一直繞（檔尾多接了半秒）；QUIET＝配樂比音效小聲多少
+  let ac, master, sfx, buf, raw, busy, off = 0, last = {}, band, tune, song;
   const load = () => raw ??= fetch('media/t/sfx2.mp3').then(r => { if (!r.ok) throw Error(r.status); return r.arrayBuffer(); }).catch(() => { raw = null; });
   function open() {
-    const A = window.AudioContext || window.webkitAudioContext; if (!A) return; ac = new A(); master = ac.createGain(); master.gain.value = level();
+    const A = window.AudioContext || window.webkitAudioContext; if (!A) return; ac = new A(); master = ac.createGain(); master.gain.value = level(); sfx = ac.createGain(); sfx.gain.value = +save.on; sfx.connect(master);   // 音量管全部，音樂和音效再各自開關
     const lim = ac.createDynamicsCompressor(); lim.threshold.value = -3; lim.ratio.value = 20; lim.knee.value = 0; lim.attack.value = .002; lim.release.value = .1; master.connect(lim).connect(ac.destination);
   }
   // 網路不穩沒抓到聲音檔：下次再按任何地方就重抓
@@ -21,7 +21,7 @@ const Sound = (() => {
   async function music() {
     if (!ac || !save.music || band || tune) return; const me = tune = {};
     try { song ??= await fetch('media/t/music.mp3').then(r => { if (!r.ok) throw Error(r.status); return r.arrayBuffer(); }).then(b => ac.decodeAudioData(b)); } catch { if (tune === me) tune = null; return; }   // 沒抓到：下次再按任何地方重抓
-    if (tune !== me) return; tune = null; const n = ac.createBufferSource(), g = ac.createGain(), t = ac.currentTime; Object.assign(n, { buffer: song, loop: true, loopStart: PAD, loopEnd: PAD + LOOP }); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(QUIET, t + 1.2); n.connect(g).connect(master); n.start(0, PAD); band = { n, g };
+    if (tune !== me) return; tune = null; const n = ac.createBufferSource(), g = ac.createGain(), t = ac.currentTime; Object.assign(n, { buffer: song, loop: true, loopStart: FROM, loopEnd: TO }); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(QUIET, t + 1.2); n.connect(g).connect(master); n.start(); band = { n, g };
   }
   function hush() { tune = null; if (!band) return; const { n, g } = band, t = ac.currentTime; band = null; g.gain.cancelScheduledValues(t); g.gain.setTargetAtTime(0, t, .12); n.stop(t + .8); }
   // 贏的那段旋律出來時，配樂先讓開，奏完再回來
@@ -33,9 +33,9 @@ const Sound = (() => {
     // step：第幾顆。得分、拿能量時一顆比一顆高，音高要準，所以不隨機變調
     play(k, { gain = 1, step } = {}) {
       last[k] = (last[k] || 0) + 1; if (!buf || ac.state !== 'running' || !AT[k]) return;
-      const l = AT[k], [t, s] = l[step === undefined ? Math.random() * l.length | 0 : Math.min(step, l.length - 1)], n = ac.createBufferSource(), g = ac.createGain(); n.buffer = buf; n.playbackRate.value = l.length > 1 && step === undefined ? .94 + Math.random() * .12 : 1; g.gain.value = gain; n.connect(g).connect(master); n.start(0, Math.max(0, t + off), s + .03); if (k === 'win') aside(s + .3);
+      const l = AT[k], [t, s] = l[step === undefined ? Math.random() * l.length | 0 : Math.min(step, l.length - 1)], n = ac.createBufferSource(), g = ac.createGain(); n.buffer = buf; n.playbackRate.value = l.length > 1 && step === undefined ? .94 + Math.random() * .12 : 1; g.gain.value = gain; n.connect(g).connect(sfx); n.start(0, Math.max(0, t + off), s + .03); if (k === 'win' && save.on) aside(s + .3);
     },
     set music(v) { save.music = v; keep(); v ? music() : hush(); },
-    set vol(v) { save.vol = v; keep(); if (ac) master.gain.setTargetAtTime(level(), ac.currentTime, .02); }, set on(v) { save.on = v; keep(); if (ac) master.gain.setTargetAtTime(level(), ac.currentTime, .02); },
+    set vol(v) { save.vol = v; keep(); if (ac) master.gain.setTargetAtTime(level(), ac.currentTime, .02); }, set on(v) { save.on = v; keep(); if (ac) sfx.gain.setTargetAtTime(+v, ac.currentTime, .02); },
   };
 })();

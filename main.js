@@ -86,6 +86,7 @@ $('#rule').innerHTML = `<h3>怎麼贏</h3><ul><li>先拿到 ${RULE.goal} 分，�
 bubble($('#info'), $('#rule')); bubble($('#snd'), $('#audio'))
 const vol = $('#vol'), slide = () => vol.style.setProperty('--v', vol.value + '%'); vol.value = Sound.save.vol; slide(); vol.oninput = () => { Sound.vol = +vol.value; slide() }; vol.onchange = () => Sound.play('chip')
 const band = $('#music'); band.checked = Sound.save.music; band.onchange = () => { Sound.music = band.checked }
+const sfx = $('#sfx'); sfx.checked = Sound.save.on; sfx.onchange = () => { Sound.on = sfx.checked; Sound.play('chip') }
 
 /* ---- 桌子：手指和滑鼠 ---- */
 const choose = i => { if (body.dataset.mode !== 'home' || Room.status.busy || Room.status.bad) return; Room.role ? Room.pick(i) : pick(i) }, stage = $('#stage')
@@ -108,7 +109,7 @@ $('#copy').onclick = async e => { const t = e.currentTarget.querySelector('span'
 const nameBox = $('#name'); nameBox.value = store('name') || ''; nameBox.oninput = () => { store('name', nameBox.value); Room.rename(nameBox.value) }
 
 // 滑鼠點完把焦點放掉，空白鍵才會是「丟骰子」；用 Tab 走過來的不動它
-addEventListener('click', e => { if (e.detail && document.activeElement?.matches('button,#music') && !$('#ask').classList.contains('on')) document.activeElement.blur() })
+addEventListener('click', e => { if (e.detail && document.activeElement?.matches('button,#music,#sfx') && !$('#ask').classList.contains('on')) document.activeElement.blur() })
 addEventListener('keydown', e => {
   const box = $('#ask').classList.contains('on')
   if (e.key === 'Escape') return box ? calmDown() : UI?.peek ? UI.drop() : shut()
